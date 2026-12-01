@@ -1,11 +1,17 @@
 /* Fresh, read-only structural compatibility checks. No grants are cached by build ID. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' &&
-      (location.origin !== 'https://lasthavens.com' || location.pathname !== '/play')) return;
+  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+      location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWCompatibility) return;
 
-  const PROFILE = 'lasthavens-wotlk-layout-v1';
+
+  function profiles() {
+    if (globalThis.HWoWProfiles) return globalThis.HWoWProfiles;
+    if (typeof module !== 'undefined' && module.exports) return require('./profiles.js');
+    throw new Error('Модуль профилей клиента не загружен.');
+  }
+
   const BASELINE_BITS = 0x40e00000;
   const ANCHORS = [[0, 2.5], [2, 4.5], [3, 4.722222], [4, 2.5], [6, 4.5], [7, Math.PI], [8, 3.14]];
   const FEATURES = ['speed', 'flight', 'teleport'];
@@ -16,7 +22,7 @@
     throw new Error('Модуль диагностики профиля не загружен.');
   }
 
-  function commonReason(snapshot) {
+  function commonReason(snapshot, layout) {
     if (snapshot?.mode !== 'read_only' || !snapshot.checks?.stableIdentity ||
         !snapshot.checks.descriptorGuidMatches || !snapshot.checks.cachedGuidMatches ||
         !snapshot.checks.descriptorPointersMatch)
@@ -45,12 +51,14 @@
     if (separation > 64)
       return 'Координатные копии расходятся более чем на 64 единицы. Остановись и повтори проверку.';
     if (!Number.isInteger(snapshot.flags) || snapshot.flags < 0 || snapshot.flags > 0xffffffff ||
-        (snapshot.flags & 0x80000000) === 0)
+        ((snapshot.flags & layout.requiredFlagBits) >>> 0) !== layout.requiredFlagBits)
       return 'Поле флагов движения не содержит обязательный старший бит известного профиля.';
     return '';
   }
 
-  function featureReason(snapshot, feature, allowActiveSpeed) {
+  function featureReason(snapshot, feature, allowActiveSpeed, layout) {
+    if (feature === 'flight' && !layout.flightSupported)
+      return 'Полёт для этого клиента ещё не проверен.';
     if (snapshot.speedBits[1] === BASELINE_BITS && snapshot.speedBits[5] === BASELINE_BITS) return '';
     if (feature === 'speed' || !allowActiveSpeed)
       return 'Нужны исходные скорости бега и полёта 7. Выключи ускорение и повтори проверку.';
@@ -68,12 +76,13 @@
     const { feature = 'speed', allowActiveSpeed = false } = options;
     if (!FEATURES.includes(feature)) throw new Error('Неизвестная функция для проверки совместимости.');
     if (typeof allowActiveSpeed !== 'boolean') throw new Error('allowActiveSpeed должен быть логическим значением.');
+    const layout = profiles().forSession(session);
     // Never read a previous profileSnapshot or grant based on a known hash.
     const snapshot = diagnostics().capture(session, guid, build);
-    const reason = commonReason(snapshot) || featureReason(snapshot, feature, allowActiveSpeed);
+    const reason = commonReason(snapshot, layout) || featureReason(snapshot, feature, allowActiveSpeed, layout);
     if (reason) throw new Error(reason);
     return Object.freeze({
-      mode: 'read_only', profile: PROFILE, build, feature, row: snapshot.row,
+      mode: 'read_only', profile: layout.id, build, feature, row: snapshot.row,
       descriptor: snapshot.descriptor, generation: snapshot.generation,
       activeSpeed: snapshot.speedBits[1] !== BASELINE_BITS,
       match: 'fresh_structure'
@@ -84,16 +93,17 @@
     const features = { speed: false, flight: false, teleport: false };
     const featureReasons = { speed: '', flight: '', teleport: '' };
     try {
+      const layout = profiles().forSession(session);
       const snapshot = diagnostics().capture(session, guid, build);
-      const common = commonReason(snapshot);
+      const common = commonReason(snapshot, layout);
       for (const feature of FEATURES) {
-        const reason = common || featureReason(snapshot, feature, feature !== 'speed');
+        const reason = common || featureReason(snapshot, feature, feature !== 'speed', layout);
         featureReasons[feature] = reason;
         features[feature] = !reason;
       }
       const compatible = FEATURES.some(feature => features[feature]);
       return { compatible, reason: compatible ? '' : featureReasons.speed,
-        profile: compatible ? PROFILE : null, features, featureReasons };
+        profile: compatible ? layout.id : null, features, featureReasons };
     } catch (error) {
       const reason = error?.message || 'Не удалось прочитать профиль персонажа.';
       for (const feature of FEATURES) featureReasons[feature] = reason;

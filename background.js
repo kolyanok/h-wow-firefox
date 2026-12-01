@@ -3,15 +3,6 @@
 const activeInjections = new Set();
 const defaultTitle = "H-WoW: открыть панель на странице игры";
 
-function isGameURL(value) {
-  try {
-    const url = new URL(value);
-    return url.origin === "https://lasthavens.com" && url.pathname === "/play";
-  } catch {
-    return false;
-  }
-}
-
 async function showActionStatus(tabId, message, badge = "") {
   // A closing tab must not turn an interface update into an unhandled rejection.
   await Promise.allSettled([
@@ -33,8 +24,9 @@ async function openPanel(tab) {
   const tabId = tab.id;
   if (!Number.isInteger(tabId) || activeInjections.has(tabId)) return;
 
-  if (!isGameURL(tab.url)) {
-    await showActionStatus(tabId, "Открой https://lasthavens.com/play и нажми H-WoW ещё раз.", "!");
+  const site = HWoWSites.resolve(tab.url);
+  if (!site) {
+    await showActionStatus(tabId, "Открой https://lasthavens.com/play или https://play.shadopan.com/ и нажми H-WoW ещё раз.", "!");
     return;
   }
 
@@ -44,10 +36,10 @@ async function openPanel(tab) {
     const target = { tabId, frameIds: [0] };
     const verified = checkedMainResult(await browser.scripting.executeScript({
       target,
-      func: () => location.origin === "https://lasthavens.com" && location.pathname === "/play"
+      func: () => location.href
     }));
-    if (verified !== true) {
-      await showActionStatus(tabId, "Страница сменилась. Открой https://lasthavens.com/play и повтори.", "!");
+    if (HWoWSites.resolve(verified)?.id !== site.id) {
+      await showActionStatus(tabId, "Страница сменилась. Открой вкладку LastHavens или ShadoPan и повтори.", "!");
       return;
     }
 
@@ -55,7 +47,7 @@ async function openPanel(tab) {
     // Each file also verifies the current origin/path before doing any work.
     checkedMainResult(await browser.scripting.executeScript({
       target,
-      files: ["engine.js", "profile-diagnostics.js", "compatibility.js", "trial.js", "teleport.js", "movement-probe.js", "flight.js", "guid-input.js", "locations.js", "content.js"]
+      files: ["sites.js", "profiles.js", "local-player.js", "engine.js", "profile-diagnostics.js", "compatibility.js", "trial.js", "teleport.js", "movement-probe.js", "flight.js", "guid-input.js", "locations.js", "content.js"]
     }));
     await showActionStatus(tabId, defaultTitle);
   } catch {

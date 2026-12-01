@@ -1,10 +1,12 @@
 (() => {
   'use strict';
-  if (location.origin !== 'https://lasthavens.com' || location.pathname !== '/play') return;
+  const site = globalThis.HWoWSites?.current();
+  if (!site) return;
   if (globalThis.__hwowFirefoxPanel) { globalThis.__hwowFirefoxPanel.show(); return; }
   if (!globalThis.HWoWMemory) throw new Error('Не загружен модуль подключения.');
 
   const session = new HWoWMemory.Session();
+  const automaticGuid = HWoWLocalPlayer.supports(site.profileId, HWoWSites.build(document, site));
   document.getElementById('hwow-firefox-panel')?.remove();
   const host = document.createElement('div');
   host.id = 'hwow-firefox-panel';
@@ -12,7 +14,7 @@
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
   style.textContent = `
-    :host { color-scheme:dark; } * {box-sizing:border-box}
+    :host { color-scheme:dark; } * {box-sizing:border-box} [hidden]{display:none!important}
     .panel{width:min(370px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:22px;border:1px solid #4d483b;border-radius:18px;background:#191a1e;color:#f6f3e9;box-shadow:0 18px 60px #0009;font:14px/1.45 system-ui,sans-serif}
     header{display:flex;align-items:center;justify-content:space-between;gap:8px} h1{font-size:23px;letter-spacing:-.7px;margin:0} .gold{color:#f6be55}
     .tag{font:600 10px/1.4 system-ui;letter-spacing:1px;color:#e1b25d;text-transform:uppercase;margin:7px 0 21px}
@@ -37,7 +39,7 @@
   const header = el('header', '', panel);
   el('h1', 'H-WoW · Firefox', header, 'gold');
   const close = el('button', '×', header, 'close'); close.setAttribute('aria-label', 'Скрыть панель');
-  el('div', 'Last Havens / прототип 0.9', panel, 'tag');
+  el('div', `${site.title} / прототип 0.10`, panel, 'tag');
   const buildStatus = el('p', 'Сборка клиента: определяю…', panel, 'hint');
   const compatibilityStatus = el('p', 'Автопроверка совместимости — после поиска персонажа.', panel, 'hint');
   const status = el('p', 'Проверь доступ к памяти открытого клиента.', panel); status.id = 'status'; status.setAttribute('role', 'status');
@@ -46,15 +48,19 @@
   const connect = el('button', 'Подключиться', connection, 'primary'); connect.style.marginTop = '12px';
   const box = el('div', '', connection); box.style.marginTop = '12px';
   el('h2', 'Персонаж', box);
-  el('p', 'Первый раз вставь GUID или целую строку из чата. Сохранённый ID используется для автоматического подключения при открытии панели.', box, 'hint');
+  el('p', automaticGuid ? 'Текущий персонаж определяется автоматически через менеджер объектов игры.' :
+    'Первый раз вставь GUID или целую строку из чата. Сохранённый ID используется для автоматического подключения при открытии панели.', box, 'hint');
   const label = el('label', 'GUID персонажа', box);
   const guid = el('input', '', label); guid.type = 'text'; guid.maxLength = 8192; guid.placeholder = '0x0000000000001234 или строка из чата'; guid.autocomplete = 'off'; guid.spellcheck = false;
+  guid.readOnly = automaticGuid;
   const guidButtons = el('div', '', box, 'row');
   const pasteGuid = el('button', 'Вставить GUID', guidButtons);
   const forgetGuid = el('button', 'Забыть ID', guidButtons);
-  const guidStatus = el('p', 'Можно вставить через кнопку или ⌘V / Ctrl+V. Firefox может показать меню «Вставить».', box, 'hint');
-  el('p', 'Команда в игре:', box, 'hint');
-  el('code', '/dump UnitGUID("player")', box);
+  guidButtons.hidden = automaticGuid;
+  const guidStatus = el('p', automaticGuid ? 'GUID будет прочитан при подключении.' :
+    'Можно вставить через кнопку или ⌘V / Ctrl+V. Firefox может показать меню «Вставить».', box, 'hint');
+  el('p', 'Команда в игре:', box, 'hint').hidden = automaticGuid;
+  el('code', '/dump UnitGUID("player")', box).hidden = automaticGuid;
   const buttons = el('div', '', box, 'row');
   const scan = el('button', 'Найти персонажа', buttons); scan.disabled = true;
   const stop = el('button', 'Стоп', buttons); stop.disabled = true;
@@ -131,15 +137,7 @@
   let trial = null;
   let teleporter = null, motionProbe = null, flight = null;
   function clientBuild() {
-    for (const script of document.scripts) {
-      try {
-        const url = new URL(script.src);
-        if (url.origin !== 'https://lasthavens.com') continue;
-        const match = url.pathname.match(/^\/builds\/([a-f0-9]+)\/Wow\.js$/);
-        if (match) return match[1];
-      } catch (_) { /* Inline scripts have no URL. */ }
-    }
-    return '';
+    return HWoWSites.build(document, site);
   }
   buildStatus.textContent = `Сборка клиента: ${clientBuild() || 'не определена'}`;
   const update = (message, error = false) => { status.textContent = message; status.dataset.error = String(error); };
@@ -178,7 +176,7 @@
     }
     report.value = JSON.stringify(compact, null, 2);
   };
-  const guidStoreKey = 'lastVerifiedPlayerGuid';
+  const guidStoreKey = site.id === 'lasthavens' ? 'lastVerifiedPlayerGuid' : `lastVerifiedPlayerGuid.${site.id}`;
   let storedGuidWrite = Promise.resolve();
   function storeGuid(value) {
     // Serialize saves/removals so a late save cannot undo «Забыть ID».
@@ -186,7 +184,7 @@
       browser.storage.local.set({ [guidStoreKey]: value }) : browser.storage.local.remove(guidStoreKey));
     return storedGuidWrite;
   }
-  browser.storage.local.get(guidStoreKey).then(saved => {
+  if (!automaticGuid) browser.storage.local.get(guidStoreKey).then(saved => {
     if (guidTouched || busy || clipboardBusy || trial?.active || flight?.active || !saved[guidStoreKey]) return;
     try {
       guid.value = HWoWGuidInput.normalize(saved[guidStoreKey]);
@@ -285,7 +283,9 @@
     } catch (error) { connected = false; setBusy(false); update(error.message, true); }
     return connected;
   }
-  connect.addEventListener('click', event => { if (event.isTrusted) connectClient(); });
+  connect.addEventListener('click', event => {
+    if (event.isTrusted && connectClient() && automaticGuid) void scanPlayer();
+  });
   async function scanPlayer() {
     if (busy || clipboardBusy || trial?.active || flight?.active || motionProbe?.active || !connected) return;
     trial = null; teleporter = null; motionProbe = null; flight = null;
@@ -295,9 +295,20 @@
     report.value = '';
     setBusy(true);
     try {
-      guid.value = HWoWGuidInput.normalize(guid.value);
-      guidTouched = true;
-      const result = await session.scan({ guid: guid.value, progress: percent => update(`Поиск персонажа… ${percent}%`) });
+      let result;
+      if (automaticGuid) {
+        result = session.discoverPlayer(clientBuild());
+        guid.value = result.guid;
+        guidStatus.textContent = 'GUID текущего персонажа определён автоматически.';
+        if ([...locationMap.options].some(option => option.value === String(result.localPlayer.map))) {
+          locationMap.value = String(result.localPlayer.map);
+          renderLocations();
+        }
+      } else {
+        guid.value = HWoWGuidInput.normalize(guid.value);
+        guidTouched = true;
+        result = await session.scan({ guid: guid.value, progress: percent => update(`Поиск персонажа… ${percent}%`) });
+      }
       result.build = clientBuild();
       buildStatus.textContent = `Сборка клиента: ${result.build || 'не определена'}`;
       try { result.profileSnapshot = HWoWProfileDiagnostics.capture(session, guid.value, result.build); }
@@ -306,7 +317,7 @@
       compatibilityStatus.textContent = result.compatibility.compatible ?
         'Автопроверка: структура клиента совместима. Номер сборки не требует ручного добавления.' :
         `Автопроверка: ${result.compatibility.reason}`;
-      canCalibrate = result.guidProvided && result.speedCandidates.filter(row => row.nearbyGuid.length > 0).length === 1;
+      canCalibrate = !result.localPlayer && result.guidProvided && result.speedCandidates.filter(row => row.nearbyGuid.length > 0).length === 1;
       try {
         trial = HWoWTrial.prepare(session, guid.value, clientBuild());
         trialStatus.textContent = 'Готово. Выбери множитель и включи ускорение.';
@@ -325,7 +336,7 @@
       } catch (error) { flight = null; flightStatus.textContent = error.message; }
       writeReport(result);
       if (trial || teleporter || flight) { connection.open = false; connectionSummary.textContent = 'Персонаж подключён · настройки'; }
-      if (trial || teleporter || flight) {
+      if ((trial || teleporter || flight) && !automaticGuid) {
         storeGuid(guid.value).then(() => { guidStatus.textContent = 'ID сохранён для следующего запуска.'; })
           .catch(() => { guidStatus.textContent = 'Персонаж найден, но сохранить ID не удалось.'; });
       }
@@ -341,8 +352,9 @@
   }
   scan.addEventListener('click', event => { if (event.isTrusted) void scanPlayer(); });
   async function autoConnect() {
-    if (!guid.value.trim() || document.hidden || host.style.getPropertyValue('display') === 'none' ||
-        busy || clipboardBusy || trial || flight || motionProbe?.active) return;
+    if ((!automaticGuid && !guid.value.trim()) || document.hidden || host.style.getPropertyValue('display') === 'none' ||
+        busy || clipboardBusy || trial?.active || flight?.active ||
+        (!automaticGuid && (trial || flight)) || motionProbe?.active) return;
     if (connectClient()) await scanPlayer();
   }
   stop.addEventListener('click', event => { if (event.isTrusted) session.cancel(); });
@@ -389,7 +401,13 @@
   }
   startFlight.addEventListener('click', event => {
     if (!event.isTrusted || busy || motionProbe?.active || !flight || flight.active) return;
-    try { showFlightState(flight.enable({ onStatus: showFlightState })); }
+    const controller = flight;
+    const operationReport = session.report;
+    const generation = session.generation;
+    try { showFlightState(controller.enable({ onStatus: state => {
+      if (flight === controller && session.report === operationReport && session.generation === generation)
+        showFlightState(state);
+    } })); }
     catch (error) { showFlightState({ stage: 'error', message: error.message }); }
   });
   stopFlight.addEventListener('click', event => { if (event.isTrusted) disableFlight(); });
@@ -480,14 +498,22 @@
   }[state.stage] || state.message || state.stage);
   startTrial.addEventListener('click', async event => {
     if (!event.isTrusted || busy || !trial || trial.active) return;
+    const controller = trial;
+    const operationReport = session.report;
+    const generation = session.generation;
+    const isCurrent = () => trial === controller && session.report === operationReport && session.generation === generation;
     try {
-      const result = await trial.start({ multiplier: Number(speedRange.value), delayMs: 0, durationMs: null,
-        onStatus: state => { trialStatus.textContent = trialMessage(state); setBusy(busy); }
+      const result = await controller.start({ multiplier: Number(speedRange.value), delayMs: 0, durationMs: null,
+        onStatus: state => { if (isCurrent()) { trialStatus.textContent = trialMessage(state); setBusy(busy); } }
       });
+      if (!isCurrent()) return;
       trialStatus.textContent = trialMessage(result);
       try { trial = HWoWTrial.prepare(session, guid.value, clientBuild()); }
       catch (_) { trial = null; }
-    } catch (error) { trial = null; trialStatus.textContent = error.message; }
+    } catch (error) {
+      if (!isCurrent()) return;
+      trial = null; trialStatus.textContent = error.message;
+    }
     setBusy(busy);
   });
   stopTrial.addEventListener('click', async event => {
@@ -510,14 +536,41 @@
     host.style.setProperty('display', 'block', 'important');
     void autoConnect();
   } };
+  function recoverPlayer() {
+    if (!automaticGuid || document.hidden || !host.isConnected ||
+        host.style.getPropertyValue('display') === 'none' || busy || clipboardBusy) return;
+    try {
+      session.view();
+      HWoWProfileDiagnostics.capture(session, guid.value, clientBuild());
+      if (trial || teleporter || flight) return;
+    } catch (_) { /* A loading screen or replacement object needs fresh discovery. */ }
+    const previousTrial = trial, previousFlight = flight, previousProbe = motionProbe;
+    // Clear references first so callbacks from an old operation cannot replace a new controller.
+    trial = null; teleporter = null; flight = null; motionProbe = null;
+    connected = false;
+    previousProbe?.cancel();
+    previousTrial?.stop();
+    previousFlight?.disable();
+    if (connectClient()) void scanPlayer();
+    if (trial || teleporter || flight) {
+      update('Персонаж переподключён после перехода. Функции готовы.');
+    } else {
+      update('Ожидаю загрузки персонажа после перехода…');
+      compatibilityStatus.textContent = 'Переподключение выполняется автоматически.';
+    }
+    setBusy(busy);
+  }
+  const recoveryTimer = automaticGuid ? setInterval(recoverPlayer, 1000) : null;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && motionProbe?.active) motionProbe.cancel();
     if (document.hidden && trial?.active) void trial.stop();
     if (document.hidden) disableFlight();
   });
   window.addEventListener('pagehide', () => {
+    if (recoveryTimer !== null) clearInterval(recoveryTimer);
     if (motionProbe?.active) motionProbe.cancel();
     if (trial?.active) void trial.stop();
     if (disableFlight()) session.cancel();
   }, { once: true });
+  if (automaticGuid) void autoConnect();
 })();

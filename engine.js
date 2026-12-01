@@ -1,8 +1,10 @@
-/* H-WoW Firefox 0.9: read-only discovery. No writes to game memory. */
+/* H-WoW Firefox: read-only discovery. No writes to game memory. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' &&
-      (location.origin !== 'https://lasthavens.com' || location.pathname !== '/play')) return;
+  const sites = globalThis.HWoWSites || (typeof module !== 'undefined' && module.exports ? require('./sites.js') : null);
+  const profiles = globalThis.HWoWProfiles || (typeof module !== 'undefined' && module.exports ? require('./profiles.js') : null);
+  const localPlayer = globalThis.HWoWLocalPlayer || (typeof module !== 'undefined' && module.exports ? require('./local-player.js') : null);
+  if (typeof location !== 'undefined' && !sites?.current()) return;
   if (globalThis.HWoWMemory) return;
 
   const bufferGetter = Object.getOwnPropertyDescriptor(WebAssembly.Memory.prototype, 'buffer').get;
@@ -13,7 +15,9 @@
   function pageMemory() {
     const page = window.wrappedJSObject;
     if (!page) throw new Error('Нужен Firefox: объект страницы недоступен.');
-    const descriptor = Object.getOwnPropertyDescriptor(page, 'wasmMemory');
+    const site = sites.current();
+    if (!site) throw new Error('Открой поддерживаемую страницу игры.');
+    const descriptor = Object.getOwnPropertyDescriptor(page, site.memoryName);
     if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.value)
       throw new Error('Память игры пока не найдена. Дождись загрузки игрового мира.');
     return descriptor.value;
@@ -59,21 +63,24 @@
   class Session {
     #scanContext = null;
     #facingFirst = null;
+    #localPlayer = null;
 
-    constructor(provider = pageMemory) {
+    constructor(provider = pageMemory, profileId = sites.current()?.profileId || 'lasthavens-wotlk-layout-v1') {
       this.provider = provider;
+      Object.defineProperty(this, 'layout', { value: profiles.get(profileId), enumerable: true });
       this.memory = null;
       this.generation = 0;
       this.report = null;
     }
     connect() {
       this.cancel();
+      this.#localPlayer = null;
       this.report = null;
       this.memory = null;
       const memory = this.provider();
       const buffer = getBuffer(memory);
       this.memory = memory;
-      this.report = { version: '0.9.0', mode: 'read_only', bytes: buffer.byteLength,
+      this.report = { version: '0.10.0', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
         shared: typeof SharedArrayBuffer !== 'undefined' &&
           Object.prototype.toString.call(buffer) === '[object SharedArrayBuffer]',
         speedCandidates: [], guidMatches: [], descriptorCandidates: [], complete: false };
@@ -91,10 +98,48 @@
         this.cancel(); this.memory = null;
         throw new Error('Игра была перезапущена. Подключись заново.');
       }
-      return getBuffer(this.memory);
+      const buffer = getBuffer(this.memory);
+      if (this.#localPlayer) {
+        const current = localPlayer.read(buffer, this.layout.id, this.#localPlayer.build);
+        if (current.guid !== this.#localPlayer.guid || current.player !== this.#localPlayer.player ||
+            current.descriptor !== this.#localPlayer.descriptor || current.map !== this.#localPlayer.map)
+          throw new Error('Активный персонаж или карта изменились. Подключись заново.');
+      }
+      return buffer;
+    }
+    discoverPlayer(build) {
+      this.cancel();
+      this.#localPlayer = null;
+      this.report = this.report ? { ...this.report, complete: false,
+        speedCandidates: [], guidMatches: [], descriptorCandidates: [] } : null;
+      const started = performance.now();
+      const buffer = this.view();
+      const player = localPlayer.read(buffer, this.layout.id, build);
+      const layout = this.layout;
+      const view = new DataView(buffer);
+      const values = Array.from({ length: 9 }, (_, index) => view.getFloat32(player.row + index * 4, true));
+      const scale = view.getFloat32(player.descriptor + layout.descriptorScale, true);
+      const cachedGuid = player.row + layout.cachedGuid;
+      this.#localPlayer = { ...player, build };
+      this.view();
+      this.report = {
+        ...this.report, build, complete: true, guidProvided: true, truncated: false,
+        elapsedMs: Math.round(performance.now() - started), guid: player.guid,
+        localPlayer: { source: 'object_manager', map: player.map },
+        speedCandidateCount: 1, guidMatchCount: 2,
+        speedCandidates: [{ address: hex(player.row), values,
+          nearbyGuid: [{ address: hex(cachedGuid), distance: layout.cachedGuid }],
+          descriptorLinks: layout.descriptorPointers.map(offset => ({
+            pointerAddress: hex(player.row + offset), descriptorAddress: hex(player.descriptor), distanceToSpeed: offset
+          })) }],
+        guidMatches: [hex(cachedGuid), hex(player.descriptor)],
+        descriptorCandidates: [{ address: hex(player.descriptor), type: 25, entry: 0, scale }]
+      };
+      return this.report;
     }
     async scan({ guid = '', progress = () => {} } = {}) {
       this.cancel();
+      this.#localPlayer = null;
       this.report = this.report ? { ...this.report, complete: false,
         speedCandidates: [], guidMatches: [], descriptorCandidates: [] } : null;
       const marker = guid.trim() ? parseGUID(guid) : null;
@@ -136,15 +181,16 @@
       if (token !== this.generation) throw new Error('Поиск остановлен.');
       const diagnosticView = new DataView(this.view());
       const descriptors = [];
-      // TrinityCore 3.3.5 UpdateFields describes this header in four-byte units.
+      // UpdateFields headers differ between WotLK and MoP.
       // These are layout candidates only, not proof of object ownership.
+      const layout = this.layout;
       for (const offset of hits) {
-        if (offset + 20 > Math.min(limit, diagnosticView.byteLength)) continue;
+        if (offset + layout.descriptorSize > Math.min(limit, diagnosticView.byteLength)) continue;
         if (diagnosticView.getUint32(offset, true) !== marker.low ||
             diagnosticView.getUint32(offset + 4, true) !== marker.high ||
-            diagnosticView.getUint32(offset + 8, true) !== 25 ||
-            diagnosticView.getUint32(offset + 12, true) !== 0) continue;
-        const scale = diagnosticView.getFloat32(offset + 16, true);
+            diagnosticView.getUint32(offset + layout.descriptorType, true) !== 25 ||
+            diagnosticView.getUint32(offset + layout.descriptorEntry, true) !== 0) continue;
+        const scale = diagnosticView.getFloat32(offset + layout.descriptorScale, true);
         if (Number.isFinite(scale) && scale >= 0.1 && scale <= 10)
           descriptors.push({ offset, scale });
       }

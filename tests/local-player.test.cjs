@@ -1,0 +1,411 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const localPlayer = require('../local-player.js');
+const { Session } = require('../engine.js');
+const compatibility = require('../compatibility.js');
+const speedAPI = require('../trial.js');
+const flightAPI = require('../flight.js');
+const teleportAPI = require('../teleport.js');
+
+const PROFILE = 'shadopan-mop-layout-v1';
+const BUILD = 'ff0e47602830';
+const MANAGER_POINTER = 0x15d57c4;
+const PLAYER_POINTER = 0x162049c;
+const BYTES = 0x1630000;
+const MANAGER = 0x1000;
+const PLAYER = 0x4000;
+const DESCRIPTOR = 0x8000;
+const GUID = 0x011700000000aabbn;
+const snapshot = buffer => Buffer.from(new Uint8Array(buffer));
+
+function fixture(shared) {
+  const memory = new WebAssembly.Memory({ initial: BYTES / 65536, maximum: BYTES / 65536, shared });
+  const buffer = memory.buffer;
+  const view = new DataView(buffer);
+  function character(player, descriptor, guid) {
+    view.setUint32(player + 4, descriptor, true);
+    view.setBigUint64(player + 40, guid, true);
+    view.setUint32(player + 2220 - 92, descriptor, true);
+    view.setBigUint64(descriptor, guid, true);
+    view.setUint32(descriptor + 16, 25, true);
+    view.setUint32(descriptor + 20, 0, true);
+    view.setFloat32(descriptor + 28, 1, true);
+    const row = player + 2220;
+    [2.5, 7, 4.5, 4.722222, 2.5, 7, 4.5, Math.PI, 3.14].forEach((value, index) =>
+      view.setFloat32(row + index * 4, value, true));
+    for (const offset of [-116, -68]) [-8913.5, -126.5, 81.5].forEach((value, index) =>
+      view.setFloat32(row + offset + index * 4, value, true));
+    view.setFloat32(row - 56, 1.5, true);
+    view.setFloat32(row - 100, 1.5, true);
+    view.setUint32(row - 76, 0, true);
+  }
+  view.setUint32(MANAGER_POINTER, MANAGER, true);
+  view.setUint32(PLAYER_POINTER, PLAYER, true);
+  view.setBigUint64(MANAGER + 232, GUID, true);
+  view.setUint32(MANAGER + 240, 0, true);
+  character(PLAYER, DESCRIPTOR, GUID);
+  return { memory, buffer, view, character };
+}
+
+function readDuring(shared, buffer, onRead) {
+  const get = DataView.prototype.getUint32;
+  const load = Atomics.load;
+  if (shared) {
+    Atomics.load = function (words, index) {
+      if (words.buffer === buffer) onRead(index * 4);
+      return Reflect.apply(load, Atomics, arguments);
+    };
+  } else {
+    DataView.prototype.getUint32 = function (offset) {
+      if (this.buffer === buffer) onRead(offset);
+      return Reflect.apply(get, this, arguments);
+    };
+  }
+  try { return localPlayer.read(buffer, PROFILE, BUILD); }
+  finally {
+    DataView.prototype.getUint32 = get;
+    Atomics.load = load;
+  }
+}
+
+test('automatic ownership supports only the verified profile and exact build', () => {
+  assert.equal(localPlayer.supports(PROFILE, BUILD), true);
+  for (const [profile, build] of [
+    [PROFILE, 'ff0e47602831'], ['lasthavens-wotlk-layout-v1', BUILD],
+    [PROFILE, undefined], [undefined, BUILD], [PROFILE, { toString() { throw new Error('coercion'); } }]
+  ]) {
+    assert.equal(localPlayer.supports(profile, build), false);
+    assert.throws(() => localPlayer.read(null, profile, build), /не поддержано/);
+  }
+});
+
+test('browser API is immutable and reinjection keeps the same module', () => {
+  const context = vm.createContext({});
+  const source = fs.readFileSync(path.resolve(__dirname, '../local-player.js'), 'utf8');
+  vm.runInContext(source, context);
+  const first = context.HWoWLocalPlayer;
+  assert.equal(first.supports(PROFILE, BUILD), true);
+  assert.equal(Object.isFrozen(first), true);
+  vm.runInContext(source, context);
+  assert.equal(context.HWoWLocalPlayer, first);
+});
+
+for (const shared of [false, true]) {
+  const label = shared ? 'shared' : 'ordinary';
+
+  test(`reads the authoritative local player and ignores another matching player (${label})`, () => {
+    const { buffer, character } = fixture(shared);
+    character(0xc000, 0xf000, 0x011700000000bbccn);
+    const before = snapshot(buffer);
+    const result = localPlayer.read(buffer, PROFILE, BUILD);
+    assert.deepEqual(result, {
+      guid: '0x011700000000aabb', row: PLAYER + 2220, descriptor: DESCRIPTOR,
+      player: PLAYER, manager: MANAGER, map: 0
+    });
+    assert.equal(Object.isFrozen(result), true);
+    assert.deepEqual(snapshot(buffer), before);
+  });
+
+  test(`uses atomic shared reads and never writes game memory (${label})`, () => {
+    const { buffer } = fixture(shared);
+    const set = DataView.prototype.setUint32;
+    const load = Atomics.load;
+    const store = Atomics.store;
+    const exchange = Atomics.compareExchange;
+    const observed = new Set();
+    DataView.prototype.setUint32 = function () {
+      assert.notEqual(this.buffer, buffer, 'no DataView write to game memory');
+      return Reflect.apply(set, this, arguments);
+    };
+    Atomics.load = function (words, index) {
+      if (words.buffer === buffer) observed.add(index * 4);
+      return Reflect.apply(load, Atomics, arguments);
+    };
+    Atomics.store = Atomics.compareExchange = () => { throw new Error('unexpected atomic write'); };
+    try { localPlayer.read(buffer, PROFILE, BUILD); }
+    finally {
+      DataView.prototype.setUint32 = set;
+      Atomics.load = load;
+      Atomics.store = store;
+      Atomics.compareExchange = exchange;
+    }
+    if (shared) {
+      for (const offset of [MANAGER_POINTER, PLAYER_POINTER, MANAGER + 232,
+        MANAGER + 236, MANAGER + 240, PLAYER + 4, PLAYER + 40,
+        PLAYER + 44, DESCRIPTOR, DESCRIPTOR + 4, DESCRIPTOR + 28])
+        assert.equal(observed.has(offset), true, `missing atomic read at ${offset}`);
+    } else assert.equal(observed.size, 0);
+  });
+
+  test(`rejects missing world state, stale pointers, invalid headers, and bounds (${label})`, () => {
+    const cases = [
+      [MANAGER_POINTER, 0], [PLAYER_POINTER, 0],
+      [MANAGER_POINTER, MANAGER + 1], [PLAYER_POINTER, PLAYER + 1],
+      [MANAGER_POINTER, BYTES - 4], [PLAYER_POINTER, BYTES - 4],
+      [PLAYER + 4, 0], [PLAYER + 4, DESCRIPTOR + 1], [PLAYER + 4, BYTES - 4],
+      [PLAYER_POINTER, 0x12000],
+      [MANAGER + 232, 0], [MANAGER + 236, 0], [MANAGER + 240, 0xffffffff],
+      [PLAYER + 40, 0xaabc], [PLAYER + 44, 0x01180000],
+      [PLAYER + 2220 - 92, DESCRIPTOR + 4],
+      [DESCRIPTOR, 0xaabc], [DESCRIPTOR + 4, 0x01180000],
+      [DESCRIPTOR + 16, 9], [DESCRIPTOR + 20, 1],
+      [DESCRIPTOR + 28, 0x7fc00000], [DESCRIPTOR + 28, 0x7f800000],
+      [DESCRIPTOR + 28, 0], [DESCRIPTOR + 28, 0x42c80000]
+    ];
+    for (const [offset, value] of cases) {
+      const { buffer, view } = fixture(shared);
+      view.setUint32(offset, value, true);
+      const before = snapshot(buffer);
+      assert.throws(() => localPlayer.read(buffer, PROFILE, BUILD), undefined, `field ${offset}=${value}`);
+      assert.deepEqual(snapshot(buffer), before);
+    }
+    const { buffer, view } = fixture(shared);
+    view.setBigUint64(MANAGER + 232, 0n, true);
+    assert.throws(() => localPlayer.read(buffer, PROFILE, BUILD), /ещё не сообщил/);
+  });
+
+  test(`detects a changed manager, player, map, and GUID between snapshots (${label})`, () => {
+    for (const change of ['manager', 'player', 'map', 'guid']) {
+      const { buffer, view, character } = fixture(shared);
+      let reads = 0;
+      character(0xc000, 0xf000, GUID);
+      view.setBigUint64(0x2000 + 232, GUID, true);
+      view.setUint32(0x2000 + 240, 0, true);
+      assert.throws(() => readDuring(shared, buffer, offset => {
+        if (offset !== MANAGER_POINTER || ++reads !== 2) return;
+        if (change === 'manager') view.setUint32(MANAGER_POINTER, 0x2000, true);
+        if (change === 'player') view.setUint32(PLAYER_POINTER, 0xc000, true);
+        if (change === 'map') view.setUint32(MANAGER + 240, 870, true);
+        if (change === 'guid') {
+          const next = GUID + 1n;
+          view.setBigUint64(MANAGER + 232, next, true);
+          view.setBigUint64(PLAYER + 40, next, true);
+          view.setBigUint64(DESCRIPTOR, next, true);
+        }
+      }), /изменился/, change);
+    }
+  });
+
+  test(`rejects a GUID torn across two word reads (${label})`, () => {
+    const { buffer, view } = fixture(shared);
+    let changed = false;
+    assert.throws(() => readDuring(shared, buffer, offset => {
+      if (offset === MANAGER + 236 && !changed) {
+        changed = true;
+        view.setBigUint64(MANAGER + 232, 0x011800000000bbccn, true);
+      }
+    }), /не подтверждена/);
+  });
+}
+
+test('rejects unknown, detached, and undersized buffers', () => {
+  for (const value of [null, {}, new Uint8Array(32), new ArrayBuffer(32)])
+    assert.throws(() => localPlayer.read(value, PROFILE, BUILD));
+  const buffer = new ArrayBuffer(BYTES);
+  structuredClone(buffer, { transfer: [buffer] });
+  assert.throws(() => localPlayer.read(buffer, PROFILE, BUILD));
+});
+
+for (const shared of [false, true]) {
+  const label = shared ? 'shared' : 'ordinary';
+
+  test(`normal session discovers the active player without a saved GUID (${label})`, () => {
+    const { memory, buffer, character } = fixture(shared);
+    character(0xc000, 0xf000, 0x011700000000bbccn);
+    const session = new Session(() => memory, PROFILE);
+    session.connect();
+    const before = snapshot(buffer);
+    const report = session.discoverPlayer(BUILD);
+    assert.equal(report.guid, '0x011700000000aabb');
+    assert.equal(report.complete, true);
+    assert.equal(report.truncated, false);
+    assert.equal(report.localPlayer.source, 'object_manager');
+    assert.equal(report.localPlayer.map, 0);
+    assert.equal(report.speedCandidates.length, 1);
+    assert.equal(report.speedCandidates[0].address, `0x${(PLAYER + 2220).toString(16)}`);
+    const inspected = compatibility.inspect(session, report.guid, BUILD);
+    assert.deepEqual(inspected.features, { speed: true, flight: true, teleport: true });
+    for (const api of [speedAPI, flightAPI, teleportAPI])
+      assert.ok(api.prepare(session, report.guid, BUILD));
+    assert.deepEqual(snapshot(buffer), before);
+  });
+
+  test(`failed rediscovery invalidates the previous report (${label})`, () => {
+    const { memory, view, buffer } = fixture(shared);
+    const session = new Session(() => memory, PROFILE);
+    session.connect();
+    const report = session.discoverPlayer(BUILD);
+    view.setUint32(MANAGER_POINTER, 0, true);
+    const before = snapshot(buffer);
+    assert.throws(() => session.discoverPlayer(BUILD));
+    assert.equal(session.report.complete, false);
+    for (const api of [speedAPI, flightAPI, teleportAPI])
+      assert.throws(() => api.prepare(session, report.guid, BUILD));
+    assert.deepEqual(snapshot(buffer), before);
+  });
+
+  for (const change of ['guid', 'map']) {
+    test(`session ownership guard rejects a changed ${change} before writes and reconnect recovers (${label})`, async () => {
+      const { memory, buffer, view, character } = fixture(shared);
+      const session = new Session(() => memory, PROFILE);
+      session.connect();
+      const report = session.discoverPlayer(BUILD);
+      const speed = speedAPI.prepare(session, report.guid, BUILD);
+      const flight = flightAPI.prepare(session, report.guid, BUILD);
+      const teleport = teleportAPI.prepare(session, report.guid, BUILD);
+      if (change === 'guid') view.setBigUint64(MANAGER + 232, GUID + 1n, true);
+      else view.setUint32(MANAGER + 240, 870, true);
+      const changedByGame = snapshot(buffer);
+      assert.throws(() => session.view());
+      await assert.rejects(speed.start({ delayMs: 0, durationMs: null }));
+      assert.equal(flight.enable().stage, 'unconfirmed');
+      assert.notEqual(teleport.moveTo({ x: -8912.5, y: -126.5, z: 81.5 }).stage, 'moved');
+      for (const api of [speedAPI, flightAPI, teleportAPI])
+        assert.throws(() => api.prepare(session, report.guid, BUILD));
+      assert.deepEqual(snapshot(buffer), changedByGame);
+      if (change === 'guid') character(PLAYER, DESCRIPTOR, GUID + 1n);
+      session.connect();
+      const recovered = session.discoverPlayer(BUILD);
+      assert.equal(recovered.guid, change === 'guid' ? '0x011700000000aabc' : '0x011700000000aabb');
+      assert.equal(recovered.localPlayer.map, change === 'map' ? 870 : 0);
+      assert.equal(session.view(), buffer);
+      assert.equal(compatibility.inspect(session, recovered.guid, BUILD).compatible, true);
+    });
+  }
+}
+
+for (const shared of [false, true]) {
+  const label = shared ? 'shared' : 'ordinary';
+
+  test(`reallocated same-GUID player retires active controllers and reconnects to the new object (${label})`, async t => {
+    const { memory, buffer, view, character } = fixture(shared);
+    const session = new Session(() => memory, PROFILE);
+    session.connect();
+    const original = session.discoverPlayer(BUILD);
+    const oldSpeed = speedAPI.prepare(session, original.guid, BUILD);
+    const oldFlight = flightAPI.prepare(session, original.guid, BUILD);
+    const oldRow = PLAYER + 2220;
+    const newPlayer = 0xc000;
+    const newDescriptor = 0xf000;
+    const newRow = newPlayer + 2220;
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let oldPending;
+    let newPending;
+    let newSpeed;
+    let newFlight;
+    try {
+      oldPending = oldSpeed.start({ multiplier: 2, delayMs: 0, durationMs: null });
+      t.mock.timers.tick(0);
+      assert.equal(oldSpeed.active, true);
+      assert.equal(oldFlight.enable().stage, 'active');
+      assert.equal(view.getFloat32(oldRow + 4, true), 14);
+      assert.equal(view.getUint32(oldRow - 76, true), 0x01800000);
+
+      character(newPlayer, newDescriptor, GUID);
+      view.setUint32(PLAYER_POINTER, newPlayer, true);
+      const changedByGame = snapshot(buffer);
+      assert.throws(() => session.view(), /изменились/);
+      assert.equal(oldSpeed.stop().stage, 'unconfirmed');
+      assert.equal(oldFlight.disable().stage, 'unconfirmed');
+      assert.equal((await oldPending).stage, 'unconfirmed');
+      assert.equal(oldSpeed.active, false);
+      assert.equal(oldFlight.active, false);
+      t.mock.timers.tick(1000);
+      assert.deepEqual(snapshot(buffer), changedByGame);
+
+      session.connect();
+      const recovered = session.discoverPlayer(BUILD);
+      assert.equal(recovered.guid, original.guid);
+      assert.equal(recovered.localPlayer.map, original.localPlayer.map);
+      assert.equal(recovered.speedCandidates[0].address, `0x${newRow.toString(16)}`);
+      assert.equal(recovered.descriptorCandidates[0].address, `0x${newDescriptor.toString(16)}`);
+      newSpeed = speedAPI.prepare(session, recovered.guid, BUILD);
+      newFlight = flightAPI.prepare(session, recovered.guid, BUILD);
+      const newTeleport = teleportAPI.prepare(session, recovered.guid, BUILD);
+      assert.equal(newSpeed.active, false);
+      assert.equal(newFlight.active, false);
+      assert.deepEqual(snapshot(buffer), changedByGame);
+
+      newPending = newSpeed.start({ multiplier: 1.5, delayMs: 0, durationMs: null });
+      t.mock.timers.tick(0);
+      assert.equal(newFlight.enable().stage, 'active');
+      assert.equal(newTeleport.moveTo({ x: -8912.5, y: -126.5, z: 81.5 }).stage, 'moved');
+      assert.equal(view.getFloat32(newRow + 4, true), 10.5);
+      assert.equal(view.getFloat32(newRow + 20, true), 10.5);
+      assert.equal(view.getUint32(newRow - 76, true), 0x01800000);
+      assert.equal(view.getFloat32(newRow - 116, true), -8912.5);
+      assert.equal(view.getFloat32(newRow - 68, true), -8912.5);
+      assert.equal(view.getFloat32(oldRow + 4, true), 14);
+      assert.equal(view.getFloat32(oldRow + 20, true), 14);
+      assert.equal(view.getUint32(oldRow - 76, true), 0x01800000);
+      assert.equal(newSpeed.stop().stage, 'restored');
+      assert.equal(newFlight.disable().stage, 'disabled');
+      assert.equal((await newPending).stage, 'restored');
+      assert.equal(view.getFloat32(newRow + 4, true), 7);
+      assert.equal(view.getUint32(newRow - 76, true), 0);
+    } finally {
+      oldSpeed.stop();
+      oldFlight.disable();
+      newSpeed?.stop();
+      newFlight?.disable();
+      if (oldPending) await oldPending;
+      if (newPending) await newPending;
+      t.mock.timers.reset();
+    }
+  });
+
+  test(`same player and GUID with a replacement descriptor requires rediscovery (${label})`, () => {
+    const { memory, buffer, character } = fixture(shared);
+    const session = new Session(() => memory, PROFILE);
+    session.connect();
+    const initial = session.discoverPlayer(BUILD);
+    const oldTeleport = teleportAPI.prepare(session, initial.guid, BUILD);
+    const newDescriptor = 0xf000;
+    character(PLAYER, newDescriptor, GUID);
+    const changedByGame = snapshot(buffer);
+    assert.throws(() => session.view(), /изменились/);
+    assert.notEqual(oldTeleport.moveTo({ x: -8912.5, y: -126.5, z: 81.5 }).stage, 'moved');
+    assert.deepEqual(snapshot(buffer), changedByGame);
+    session.connect();
+    const recovered = session.discoverPlayer(BUILD);
+    assert.equal(recovered.guid, initial.guid);
+    assert.equal(recovered.speedCandidates[0].address, initial.speedCandidates[0].address);
+    assert.equal(recovered.descriptorCandidates[0].address, `0x${newDescriptor.toString(16)}`);
+    assert.equal(session.view(), buffer);
+    for (const api of [speedAPI, flightAPI, teleportAPI])
+      assert.ok(api.prepare(session, recovered.guid, BUILD));
+    assert.deepEqual(snapshot(buffer), changedByGame);
+  });
+
+  test(`loading with a missing manager invalidates discovery and recovers when the world returns (${label})`, () => {
+    const { memory, buffer, view } = fixture(shared);
+    const session = new Session(() => memory, PROFILE);
+    session.connect();
+    const original = session.discoverPlayer(BUILD);
+    view.setUint32(MANAGER_POINTER, 0, true);
+    const loading = snapshot(buffer);
+    assert.throws(() => session.view(), /пока недоступен/);
+    assert.throws(() => session.discoverPlayer(BUILD));
+    assert.equal(session.report.complete, false);
+    assert.deepEqual(session.report.speedCandidates, []);
+    assert.deepEqual(session.report.descriptorCandidates, []);
+    for (const api of [speedAPI, flightAPI, teleportAPI])
+      assert.throws(() => api.prepare(session, original.guid, BUILD));
+    assert.deepEqual(snapshot(buffer), loading);
+    view.setUint32(MANAGER_POINTER, MANAGER, true);
+    session.connect();
+    const restored = snapshot(buffer);
+    const recovered = session.discoverPlayer(BUILD);
+    assert.equal(recovered.guid, original.guid);
+    assert.equal(recovered.complete, true);
+    assert.equal(session.view(), buffer);
+    assert.deepEqual(compatibility.inspect(session, recovered.guid, BUILD).features,
+      { speed: true, flight: true, teleport: true });
+    assert.deepEqual(snapshot(buffer), restored);
+  });
+}

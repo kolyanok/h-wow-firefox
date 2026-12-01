@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "H-WoW Firefox",
-  "version": "0.9.0",
-  "description": "Прототип панели для браузерного клиента LastHavens. Запускается вручную на странице игры.",
+  "version": "0.10.0",
+  "description": "Панель H-WoW для браузерных клиентов LastHavens и ShadoPan в Firefox.",
   "permissions": ["activeTab", "scripting", "storage"],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["sites.js", "background.js"]
   },
   "action": {
     "default_title": "H-WoW: открыть панель на странице игры",

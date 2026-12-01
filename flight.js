@@ -1,22 +1,22 @@
 /* Flight capability for the structurally matched client layout. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' &&
-      (location.origin !== 'https://lasthavens.com' || location.pathname !== '/play')) return;
+  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+      location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWFlight) return;
+
+
+  function profiles() {
+    if (globalThis.HWoWProfiles) return globalThis.HWoWProfiles;
+    if (typeof module !== 'undefined' && module.exports) return require('./profiles.js');
+    throw new Error('Модуль профилей клиента не загружен.');
+  }
 
   function compatibility() {
     if (globalThis.HWoWCompatibility) return globalThis.HWoWCompatibility;
     if (typeof module !== 'undefined' && module.exports) return require('./compatibility.js');
     throw new Error('Модуль проверки совместимости не загружен.');
   }
-  // Confirmed by the read-only still / W / still / S / still movement probe.
-  const FLAGS_OFFSET = -76;
-  // TrinityCore 3.3.5 MovementFlags: transport is 0x200; no gravity flags are changed.
-  const CAN_FLY = 0x01000000;
-  const FLYING = 0x02000000;
-  const FLIGHT_MASK = CAN_FLY | FLYING;
-  const ON_TRANSPORT = 0x00000200;
   const RESTORE_ATTEMPTS = 4;
   const locks = new WeakMap();
   const arrayLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength').get;
@@ -49,9 +49,15 @@
 
   function createAPI(relativeOffset) {
     function prepare(session, guidText, build) {
+      const layout = profiles().forSession(session);
+      const CAN_FLY = layout.canFlyMask;
+      const FLYING = layout.flyingMask;
+      const FLIGHT_MASK = CAN_FLY | FLYING;
+      const ON_TRANSPORT = layout.transportMask;
       if (typeof build !== 'string' || !/^[a-f0-9]{10,64}$/.test(build))
         throw new Error('Не удалось определить корректный идентификатор сборки.');
-      if (!Number.isInteger(relativeOffset) || relativeOffset % 4 || relativeOffset < -4096 || relativeOffset > -4)
+      const flagsOffset = relativeOffset === undefined ? layout.flags : relativeOffset;
+      if (!Number.isInteger(flagsOffset) || flagsOffset % 4 || flagsOffset < -4096 || flagsOffset > -4)
         throw new Error('Смещение флагов движения ещё не проверено для этой сборки.');
       if (!session || typeof session.view !== 'function' || !session.memory ||
           !session.report?.complete || !session.report.guidProvided || session.report.truncated)
@@ -71,19 +77,19 @@
       for (const row of report.speedCandidates || []) {
         const address = parseAddress(row.address);
         const links = row.descriptorLinks || [];
-        const first = links.filter(link => link.distanceToSpeed === -2064);
-        const second = links.filter(link => link.distanceToSpeed === -104);
+        const first = links.filter(link => link.distanceToSpeed === layout.descriptorPointers[0]);
+        const second = links.filter(link => link.distanceToSpeed === layout.descriptorPointers[1]);
         if (first.length !== 1 || second.length !== 1) continue;
         const descriptor = parseAddress(first[0].descriptorAddress);
         if (descriptor !== parseAddress(second[0].descriptorAddress) || !descriptors.has(descriptor) ||
-            parseAddress(first[0].pointerAddress) !== address - 2064 ||
-            parseAddress(second[0].pointerAddress) !== address - 104) continue;
+            parseAddress(first[0].pointerAddress) !== address + layout.descriptorPointers[0] ||
+            parseAddress(second[0].pointerAddress) !== address + layout.descriptorPointers[1]) continue;
         candidates.push({ address, descriptor });
       }
       if (candidates.length !== 1)
         throw new Error('Нужна одна таблица с двумя подтверждёнными ссылками на дескриптор.');
       const { address, descriptor } = candidates[0];
-      const flagsAddress = address + relativeOffset;
+      const flagsAddress = address + flagsOffset;
       let shared;
 
       function checkedMemory(fresh = false) {
@@ -93,18 +99,18 @@
         const buffer = session.view();
         if (session.memory !== memory) throw new Error('Память игры изменилась. Старый адрес не используется.');
         const view = new DataView(buffer);
-        if (address < 2064 || address + 36 > view.byteLength || descriptor + 20 > view.byteLength ||
+        if (address < -layout.descriptorPointers[0] || address + 36 > view.byteLength || descriptor + layout.descriptorSize > view.byteLength ||
             flagsAddress < 0 || flagsAddress + 4 > view.byteLength)
           throw new Error('Подтверждённая область больше недоступна.');
-        if (view.getUint32(address - 2064, true) !== descriptor ||
-            view.getUint32(address - 104, true) !== descriptor)
+        if (view.getUint32(address + layout.descriptorPointers[0], true) !== descriptor ||
+            view.getUint32(address + layout.descriptorPointers[1], true) !== descriptor)
           throw new Error('Ссылки объекта изменились. Старый адрес не используется.');
-        for (const offset of [address - 2024, descriptor]) {
+        for (const offset of [address + layout.cachedGuid, descriptor]) {
           if (view.getUint32(offset, true) !== marker.low || view.getUint32(offset + 4, true) !== marker.high)
             throw new Error('GUID объекта изменился. Старый адрес не используется.');
         }
-        const scale = view.getFloat32(descriptor + 16, true);
-        if (view.getUint32(descriptor + 8, true) !== 25 || view.getUint32(descriptor + 12, true) !== 0 ||
+        const scale = view.getFloat32(descriptor + layout.descriptorScale, true);
+        if (view.getUint32(descriptor + layout.descriptorType, true) !== 25 || view.getUint32(descriptor + layout.descriptorEntry, true) !== 0 ||
             !Number.isFinite(scale) || scale < 0.1 || scale > 10)
           throw new Error('Дескриптор объекта изменился. Старый адрес не используется.');
         const currentShared = isShared(buffer);
@@ -248,7 +254,7 @@
     return Object.freeze({ prepare });
   }
 
-  const api = createAPI(FLAGS_OFFSET);
+  const api = createAPI();
   if (typeof module !== 'undefined' && module.exports)
     module.exports = Object.freeze({ ...api, createForTests: relativeOffset => createAPI(relativeOffset) });
   else Object.defineProperty(globalThis, 'HWoWFlight', { value: api });

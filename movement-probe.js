@@ -1,9 +1,16 @@
 /* Read-only movement-flag discovery. This module never writes game memory. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' &&
-      (location.origin !== 'https://lasthavens.com' || location.pathname !== '/play')) return;
+  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+      location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWMotionProbe) return;
+
+
+  function profiles() {
+    if (globalThis.HWoWProfiles) return globalThis.HWoWProfiles;
+    if (typeof module !== 'undefined' && module.exports) return require('./profiles.js');
+    throw new Error('Модуль профилей клиента не загружен.');
+  }
 
   const PHASES = Object.freeze([
     { tag: 'prepare', durationMs: 3000, message: 'Переключись в игру и приготовься. Пока стой на месте.' },
@@ -45,7 +52,7 @@
     throw new Error('Модуль проверки персонажа не загружен.');
   }
 
-  function rowFromReport(report) {
+  function rowFromReport(report, layout) {
     const descriptors = new Set((report.descriptorCandidates || [])
       .filter(item => item.type === 25 && item.entry === 0 &&
         Number.isFinite(item.scale) && item.scale >= 0.1 && item.scale <= 10)
@@ -53,13 +60,13 @@
     const rows = [];
     for (const row of report.speedCandidates || []) {
       const address = parseAddress(row.address);
-      const first = (row.descriptorLinks || []).filter(link => link.distanceToSpeed === -2064);
-      const second = (row.descriptorLinks || []).filter(link => link.distanceToSpeed === -104);
+      const first = (row.descriptorLinks || []).filter(link => link.distanceToSpeed === layout.descriptorPointers[0]);
+      const second = (row.descriptorLinks || []).filter(link => link.distanceToSpeed === layout.descriptorPointers[1]);
       if (first.length !== 1 || second.length !== 1) continue;
       const descriptor = parseAddress(first[0].descriptorAddress);
       if (!descriptors.has(descriptor) || descriptor !== parseAddress(second[0].descriptorAddress) ||
-          parseAddress(first[0].pointerAddress) !== address - 2064 ||
-          parseAddress(second[0].pointerAddress) !== address - 104) continue;
+          parseAddress(first[0].pointerAddress) !== address + layout.descriptorPointers[0] ||
+          parseAddress(second[0].pointerAddress) !== address + layout.descriptorPointers[1]) continue;
       rows.push(address);
     }
     if (rows.length !== 1) throw new Error('Для проверки нужен один подтверждённый персонаж.');
@@ -78,13 +85,14 @@
   }
 
   function prepare(session, guid, build) {
+    const layout = profiles().forSession(session);
     const validator = profileAPI();
     // Unknown builds may be inspected without creating a write controller.
     validator.capture(session, guid, build);
     const memory = session.memory;
     const report = session.report;
     const generation = session.generation;
-    const row = rowFromReport(report);
+    const row = rowFromReport(report, layout);
     const begin = row - 128;
     const kind = sharedBuffer(session.view());
     let state = 'idle', timer = null, result = null;

@@ -1,9 +1,16 @@
 /* Explicit current-map XYZ operations. Preparation and position reads never write. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' &&
-      (location.origin !== 'https://lasthavens.com' || location.pathname !== '/play')) return;
+  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+      location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWTeleport) return;
+
+
+  function profiles() {
+    if (globalThis.HWoWProfiles) return globalThis.HWoWProfiles;
+    if (typeof module !== 'undefined' && module.exports) return require('./profiles.js');
+    throw new Error('Модуль профилей клиента не загружен.');
+  }
 
   function compatibility() {
     if (globalThis.HWoWCompatibility) return globalThis.HWoWCompatibility;
@@ -61,6 +68,7 @@
   }
 
   function prepare(session, guidText, build) {
+    const layout = profiles().forSession(session);
     if (typeof build !== 'string' || !/^[a-f0-9]{10,64}$/.test(build))
       throw new Error('Не удалось определить корректный идентификатор сборки.');
     if (!session || typeof session.view !== 'function' || !session.memory ||
@@ -81,22 +89,20 @@
     for (const row of report.speedCandidates || []) {
       const address = parseAddress(row.address);
       const links = row.descriptorLinks || [];
-      const first = links.filter(link => link.distanceToSpeed === -2064);
-      const second = links.filter(link => link.distanceToSpeed === -104);
+      const first = links.filter(link => link.distanceToSpeed === layout.descriptorPointers[0]);
+      const second = links.filter(link => link.distanceToSpeed === layout.descriptorPointers[1]);
       if (first.length !== 1 || second.length !== 1) continue;
       const descriptor = parseAddress(first[0].descriptorAddress);
       if (descriptor !== parseAddress(second[0].descriptorAddress) || !descriptors.has(descriptor) ||
-          parseAddress(first[0].pointerAddress) !== address - 2064 ||
-          parseAddress(second[0].pointerAddress) !== address - 104) continue;
+          parseAddress(first[0].pointerAddress) !== address + layout.descriptorPointers[0] ||
+          parseAddress(second[0].pointerAddress) !== address + layout.descriptorPointers[1]) continue;
       candidates.push({ address, descriptor });
     }
     if (candidates.length !== 1)
       throw new Error('Нужна одна таблица с двумя подтверждёнными ссылками на дескриптор.');
     const { address, descriptor } = candidates[0];
-    // The W/S trace tracks the current transform at R-128 on every step.
-    // R-68 is a movement-position cache: changing it alone is overwritten.
-    const offsets = [address - 128, address - 124, address - 120,
-      address - 68, address - 64, address - 60];
+    // Update both the current transform and the movement-position cache.
+    const offsets = [...layout.primaryXYZ, ...layout.cachedXYZ].map(offset => address + offset);
     let shared;
     let active = false;
 
@@ -107,17 +113,17 @@
       const buffer = session.view();
       if (session.memory !== memory) throw new Error('Память игры изменилась. Старые адреса не используются.');
       const view = new DataView(buffer);
-      if (address < 2064 || address + 36 > view.byteLength || descriptor + 20 > view.byteLength)
+      if (address < -layout.descriptorPointers[0] || address + 36 > view.byteLength || descriptor + layout.descriptorSize > view.byteLength)
         throw new Error('Подтверждённая область больше недоступна.');
-      if (view.getUint32(address - 2064, true) !== descriptor ||
-          view.getUint32(address - 104, true) !== descriptor)
+      if (view.getUint32(address + layout.descriptorPointers[0], true) !== descriptor ||
+          view.getUint32(address + layout.descriptorPointers[1], true) !== descriptor)
         throw new Error('Ссылки объекта изменились. Старые адреса не используются.');
-      for (const offset of [address - 2024, descriptor]) {
+      for (const offset of [address + layout.cachedGuid, descriptor]) {
         if (view.getUint32(offset, true) !== marker.low || view.getUint32(offset + 4, true) !== marker.high)
           throw new Error('GUID объекта изменился. Старые адреса не используются.');
       }
-      const scale = view.getFloat32(descriptor + 16, true);
-      if (view.getUint32(descriptor + 8, true) !== 25 || view.getUint32(descriptor + 12, true) !== 0 ||
+      const scale = view.getFloat32(descriptor + layout.descriptorScale, true);
+      if (view.getUint32(descriptor + layout.descriptorType, true) !== 25 || view.getUint32(descriptor + layout.descriptorEntry, true) !== 0 ||
           !Number.isFinite(scale) || scale < 0.1 || scale > 10)
         throw new Error('Дескриптор объекта изменился. Старые адреса не используются.');
       const currentShared = isShared(buffer);
@@ -134,7 +140,7 @@
       const bits = offsets.map(offset => readWord(checked, offset));
       const position = positionValues({ x: fromBits(bits[0]), y: fromBits(bits[1]), z: fromBits(bits[2]) });
       const cached = positionValues({ x: fromBits(bits[3]), y: fromBits(bits[4]), z: fromBits(bits[5]) });
-      const facing = fromBits(readWord(checked, address - 56));
+      const facing = fromBits(readWord(checked, address + layout.facing));
       if (!Number.isFinite(facing) || facing < -Math.PI || facing > 2 * Math.PI)
         throw new Error('Направление персонажа не подтверждено.');
       return { bits, position, cached, facing };

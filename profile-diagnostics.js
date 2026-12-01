@@ -1,9 +1,16 @@
 /* Fixed-field profile diagnostics only. This module never returns a write controller. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' &&
-      (location.origin !== 'https://lasthavens.com' || location.pathname !== '/play')) return;
+  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+      location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWProfileDiagnostics) return;
+
+
+  function profiles() {
+    if (globalThis.HWoWProfiles) return globalThis.HWoWProfiles;
+    if (typeof module !== 'undefined' && module.exports) return require('./profiles.js');
+    throw new Error('Модуль профилей клиента не загружен.');
+  }
 
   const arrayLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength').get;
   const sharedLength = typeof SharedArrayBuffer === 'undefined' ? null :
@@ -45,6 +52,7 @@
   }
 
   function capture(session, guidText, build) {
+    const layout = profiles().forSession(session);
     if (typeof build !== 'string' || !/^[a-f0-9]{10,64}$/.test(build))
       throw new Error('Не удалось определить корректный идентификатор сборки.');
     if (!session || typeof session.view !== 'function' || !session.memory ||
@@ -61,12 +69,12 @@
     const rows = [];
     for (const candidate of report.speedCandidates || []) {
       const row = address(candidate.address);
-      const first = (candidate.descriptorLinks || []).filter(link => link.distanceToSpeed === -2064);
-      const second = (candidate.descriptorLinks || []).filter(link => link.distanceToSpeed === -104);
+      const first = (candidate.descriptorLinks || []).filter(link => link.distanceToSpeed === layout.descriptorPointers[0]);
+      const second = (candidate.descriptorLinks || []).filter(link => link.distanceToSpeed === layout.descriptorPointers[1]);
       if (first.length !== 1 || second.length !== 1) continue;
       const descriptor = address(first[0].descriptorAddress);
       if (!descriptors.has(descriptor) || descriptor !== address(second[0].descriptorAddress) ||
-          address(first[0].pointerAddress) !== row - 2064 || address(second[0].pointerAddress) !== row - 104) continue;
+          address(first[0].pointerAddress) !== row + layout.descriptorPointers[0] || address(second[0].pointerAddress) !== row + layout.descriptorPointers[1]) continue;
       rows.push({ row, descriptor });
     }
     if (rows.length !== 1)
@@ -84,7 +92,7 @@
       const buffer = session.view();
       sessionCurrent();
       const view = new DataView(buffer);
-      if (row < 2064 || row + 36 > view.byteLength || descriptor + 20 > view.byteLength)
+      if (row < -layout.descriptorPointers[0] || row + 36 > view.byteLength || descriptor + layout.descriptorSize > view.byteLength)
         throw new Error('Область профиля больше недоступна.');
       const shared = sharedBuffer(buffer);
       return { buffer, view, shared };
@@ -96,11 +104,11 @@
     }
 
     function identity(checked) {
-      const firstPointer = word(checked, row - 2064), secondPointer = word(checked, row - 104);
-      const cachedLow = word(checked, row - 2024), cachedHigh = word(checked, row - 2020);
+      const firstPointer = word(checked, row + layout.descriptorPointers[0]), secondPointer = word(checked, row + layout.descriptorPointers[1]);
+      const cachedLow = word(checked, row + layout.cachedGuid), cachedHigh = word(checked, row + layout.cachedGuid + 4);
       const descriptorLow = word(checked, descriptor), descriptorHigh = word(checked, descriptor + 4);
-      const type = word(checked, descriptor + 8), entry = word(checked, descriptor + 12);
-      const scaleBits = word(checked, descriptor + 16), scale = floatFromBits(scaleBits);
+      const type = word(checked, descriptor + layout.descriptorType), entry = word(checked, descriptor + layout.descriptorEntry);
+      const scaleBits = word(checked, descriptor + layout.descriptorScale), scale = floatFromBits(scaleBits);
       if (firstPointer !== descriptor || secondPointer !== descriptor)
         throw new Error('Ссылки объекта изменились. Профиль не подтверждён.');
       if (cachedLow !== marker.low || cachedHigh !== marker.high ||
@@ -114,10 +122,10 @@
     const first = checkedView();
     const before = identity(first);
     const speedBits = Array.from({ length: 9 }, (_, index) => word(first, row + index * 4));
-    const primaryBits = [-128, -124, -120].map(offset => word(first, row + offset));
-    const cachedBits = [-68, -64, -60].map(offset => word(first, row + offset));
-    const facingBits = word(first, row - 56), copiedFacingBits = word(first, row - 112);
-    const flags = word(first, row - 76);
+    const primaryBits = layout.primaryXYZ.map(offset => word(first, row + offset));
+    const cachedBits = layout.cachedXYZ.map(offset => word(first, row + offset));
+    const facingBits = word(first, row + layout.facing), copiedFacingBits = word(first, row + layout.copiedFacing);
+    const flags = word(first, row + layout.flags);
     const last = checkedView();
     if (first.buffer !== last.buffer || first.shared !== last.shared || first.view.byteLength !== last.view.byteLength)
       throw new Error('Буфер памяти изменился во время снимка. Повтори проверку.');
@@ -137,12 +145,13 @@
     const angleValid = value => Number.isFinite(value) && value >= -Math.PI && value <= 2 * Math.PI;
     return {
       build, mode: 'read_only', row: hex(row), descriptor: hex(descriptor),
-      referenceProfile: 'a22f80cc8c', generation, bytes: first.view.byteLength, shared: first.shared,
+      referenceProfile: layout.id === 'lasthavens-wotlk-layout-v1' ? 'a22f80cc8c' : layout.id, generation, bytes: first.view.byteLength, shared: first.shared,
       guid: marker.text, cachedGuid: marker.text, descriptorGuid: marker.text,
       descriptorHeader: { type: 25, entry: 0, scale: after.scale },
       speedTable, speedBits, primaryXYZ, cachedXYZ, facing, copiedFacing, flags,
-      fieldOffsets: { speedTable: 0, primaryXYZ: [-128, -124, -120], cachedXYZ: [-68, -64, -60],
-        facing: -56, copiedFacing: -112, flags: -76, cachedGuid: -2024, descriptorPointers: [-2064, -104] },
+      fieldOffsets: { speedTable: 0, primaryXYZ: [...layout.primaryXYZ], cachedXYZ: [...layout.cachedXYZ],
+        facing: layout.facing, copiedFacing: layout.copiedFacing, flags: layout.flags,
+        cachedGuid: layout.cachedGuid, descriptorPointers: [...layout.descriptorPointers] },
       fieldBits: { primaryXYZ: primaryBits, cachedXYZ: cachedBits, facing: facingBits, copiedFacing: copiedFacingBits },
       checks: {
         stableIdentity: true, descriptorGuidMatches: true, cachedGuidMatches: true, descriptorPointersMatch: true,

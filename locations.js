@@ -1,8 +1,7 @@
 /* WotLK locations from AzerothCore game_tele; selecting a point does not change maps. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' &&
-      (location.origin !== 'https://lasthavens.com' || location.pathname !== '/play')) return;
+  if (typeof location !== 'undefined' && !globalThis.HWoWSites?.current()) return;
   if (globalThis.HWoWLocations) return;
   const data = {
   "schemaVersion": 1,
