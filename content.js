@@ -39,7 +39,7 @@
   const header = el('header', '', panel);
   el('h1', 'H-WoW · Firefox', header, 'gold');
   const close = el('button', '×', header, 'close'); close.setAttribute('aria-label', 'Скрыть панель');
-  el('div', `${site.title} / прототип 0.10`, panel, 'tag');
+  el('div', `${site.title} / прототип 0.10.1`, panel, 'tag');
   const buildStatus = el('p', 'Сборка клиента: определяю…', panel, 'hint');
   const compatibilityStatus = el('p', 'Автопроверка совместимости — после поиска персонажа.', panel, 'hint');
   const status = el('p', 'Проверь доступ к памяти открытого клиента.', panel); status.id = 'status'; status.setAttribute('role', 'status');

@@ -3,19 +3,31 @@
   'use strict';
   if (globalThis.HWoWLocalPlayer) return;
 
-  const PROFILE = 'shadopan-mop-layout-v1';
-  const BUILD = 'ff0e47602830';
-  // Derived from this build's named ClntObjMgrGetActivePlayer_79ABCA and
-  // ClntObjMgrGetActivePlayerObj_404F84 functions, then verified in the running client.
-  const MANAGER_POINTER = 0x15d57c4;
-  const PLAYER_POINTER = 0x162049c;
-  const SPEED_OFFSET = 2220;
+  const MOP_PROFILE = 'shadopan-mop-layout-v1';
+  const WOTLK_PROFILE = 'lasthavens-wotlk-layout-v1';
+  const builds = Object.freeze({
+    [MOP_PROFILE]: Object.freeze({ build: 'ff0e47602830',
+      minimumBytes: 0x162049c + 4, descriptorOffset: 4,
+      managerGuidOffset: 232, managerMapOffset: 240 }),
+    [WOTLK_PROFILE]: Object.freeze({ build: 'ad50558279',
+      minimumBytes: 0x65b89c + 128, descriptorOffset: 8,
+      managerGuidOffset: 192, managerMapOffset: 200 })
+  });
+  // MoP globals are derived from named active-player getters and verified live.
+  const MOP_MANAGER_POINTER = 0x15d57c4;
+  const MOP_PLAYER_POINTER = 0x162049c;
+  // LastHavens pthread list and frame-driver game-thread ID, verified in this build.
+  const THREAD_HEAD = 0x65b89c;
+  const GAME_THREAD_ID = 0x3034d4;
+  const MAX_THREADS = 256;
+  const MAX_OBJECTS = 8192;
   const arrayLength = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength').get;
   const sharedLength = typeof SharedArrayBuffer === 'undefined' ? null :
     Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, 'byteLength').get;
 
   function supports(profileId, build) {
-    return profileId === PROFILE && build === BUILD;
+    return typeof profileId === 'string' && typeof build === 'string' &&
+      Object.hasOwn(builds, profileId) && builds[profileId].build === build;
   }
 
   function bufferInfo(buffer) {
@@ -31,8 +43,14 @@
   function read(buffer, profileId, build) {
     if (!supports(profileId, build))
       throw new Error('Автоматическое определение персонажа для этой сборки пока не поддержано.');
+    const config = builds[profileId];
+    const profileAPI = globalThis.HWoWProfiles ||
+      (typeof module !== 'undefined' && module.exports ? require('./profiles.js') : null);
+    if (!profileAPI) throw new Error('Модуль профилей клиента не загружен.');
+    const layout = profileAPI.get(profileId);
+    const speedOffset = config.descriptorOffset - layout.descriptorPointers[0];
     const { bytes, shared } = bufferInfo(buffer);
-    if (!Number.isSafeInteger(bytes) || bytes < PLAYER_POINTER + 4 || bytes > 0x100000000 || bytes % 4)
+    if (!Number.isSafeInteger(bytes) || bytes < config.minimumBytes || bytes > 0x100000000 || bytes % 4)
       throw new Error('Размер памяти клиента не подходит для определения персонажа.');
     const view = new DataView(buffer);
     const sharedWords = shared ? new Uint32Array(buffer) : null;
@@ -50,21 +68,99 @@
       return value;
     }
 
-    function snapshot() {
-      const manager = pointer(MANAGER_POINTER, 244);
-      const player = pointer(PLAYER_POINTER, SPEED_OFFSET + 36);
-      const row = player + SPEED_OFFSET;
-      const descriptor = pointer(player + 4, 32);
+    function address(value, size) {
+      if (!Number.isSafeInteger(value) || value <= 0 || value % 4 || value > bytes - size)
+        throw new Error('Адрес объекта персонажа выходит за границы памяти.');
+      return value;
+    }
+
+    function characterSnapshot(manager, player) {
+      address(player, speedOffset + 36);
+      const row = player + speedOffset;
+      const descriptor = pointer(player + config.descriptorOffset, layout.descriptorSize);
       return {
         manager, player, row, descriptor,
-        low: word(manager + 232), high: word(manager + 236), map: word(manager + 240),
-        cachedLow: word(player + 40), cachedHigh: word(player + 44),
-        secondDescriptor: word(row - 92),
+        low: word(manager + config.managerGuidOffset), high: word(manager + config.managerGuidOffset + 4),
+        map: word(manager + config.managerMapOffset),
+        cachedLow: word(row + layout.cachedGuid), cachedHigh: word(row + layout.cachedGuid + 4),
+        secondDescriptor: word(row + layout.descriptorPointers[1]),
         descriptorLow: word(descriptor), descriptorHigh: word(descriptor + 4),
-        type: word(descriptor + 16), entry: word(descriptor + 20),
-        scaleBits: word(descriptor + 28)
+        type: word(descriptor + layout.descriptorType), entry: word(descriptor + layout.descriptorEntry),
+        scaleBits: word(descriptor + layout.descriptorScale)
       };
     }
+
+    function mopSnapshot() {
+      const manager = pointer(MOP_MANAGER_POINTER, config.managerMapOffset + 4);
+      const player = pointer(MOP_PLAYER_POINTER, speedOffset + 36);
+      return characterSnapshot(manager, player);
+    }
+
+    function gameThread() {
+      address(THREAD_HEAD, 32);
+      const gameId = word(GAME_THREAD_ID);
+      if (!gameId) throw new Error('Игровой поток ещё не готов. Дождись загрузки мира.');
+      if (word(THREAD_HEAD) !== THREAD_HEAD)
+        throw new Error('Список потоков клиента не подтверждён.');
+      const first = pointer(THREAD_HEAD + 8, 32);
+      const last = pointer(THREAD_HEAD + 12, 32);
+      if (word(first + 12) !== THREAD_HEAD || word(last + 8) !== THREAD_HEAD)
+        throw new Error('Связи списка потоков клиента изменились.');
+      const seen = new Set([THREAD_HEAD]);
+      let current = first;
+      let selected = 0;
+      while (current !== THREAD_HEAD) {
+        if (seen.has(current) || seen.size > MAX_THREADS)
+          throw new Error('Список потоков клиента зациклен или превышает допустимый размер.');
+        seen.add(current);
+        address(current, 32);
+        if (word(current) !== current) throw new Error('Поток клиента больше недоступен.');
+        const next = pointer(current + 8, 32);
+        const previous = pointer(current + 12, 32);
+        if (word(next + 12) !== current || word(previous + 8) !== current)
+          throw new Error('Связи списка потоков клиента изменились.');
+        const id = word(current + 24);
+        if (id === gameId) {
+          if (selected) throw new Error('Не удалось однозначно определить игровой поток.');
+          selected = current;
+        }
+        current = next;
+      }
+      if (!selected) throw new Error('Игровой поток пока отсутствует. Войди персонажем в мир.');
+      return { thread: selected, threadId: gameId };
+    }
+
+    function wotlkSnapshot() {
+      const owner = gameThread();
+      // The browser pthread head has separate TLS storage and is never interpreted here.
+      const tls = Math.floor((owner.thread + 127) / 8) * 8;
+      const manager = pointer(tls + 16, config.managerMapOffset + 4);
+      const low = word(manager + config.managerGuidOffset);
+      const high = word(manager + config.managerGuidOffset + 4);
+      if (!(low || high)) throw new Error('Клиент ещё не сообщил активного персонажа в игровом мире.');
+      const linkOffset = word(manager + 164);
+      if (linkOffset % 4 || linkOffset > 4096)
+        throw new Error('Смещение списка объектов клиента не подтверждено.');
+      let current = word(manager + 172);
+      let player = 0;
+      const seen = new Set();
+      while (current && !(current & 1)) {
+        if (seen.has(current) || seen.size >= MAX_OBJECTS)
+          throw new Error('Список объектов клиента зациклен или превышает допустимый размер.');
+        seen.add(current);
+        address(current, Math.max(56, linkOffset + 8));
+        const next = word(current + linkOffset + 4);
+        if (word(current + 48) === low && word(current + 52) === high) {
+          if (player) throw new Error('Найдено несколько объектов активного персонажа.');
+          player = current;
+        }
+        current = next;
+      }
+      if (!player) throw new Error('Активный персонаж пока недоступен. Войди персонажем в игровой мир.');
+      return { ...characterSnapshot(manager, player), ...owner, linkOffset };
+    }
+
+    const snapshot = profileId === MOP_PROFILE ? mopSnapshot : wotlkSnapshot;
 
     function validate(value) {
       if (!(value.low || value.high) || value.map === 0xffffffff)
