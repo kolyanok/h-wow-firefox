@@ -6,6 +6,8 @@
   if (!globalThis.HWoWMemory) throw new Error('Не загружен модуль подключения.');
 
   const session = new HWoWMemory.Session();
+  const browserName = HWoWPlatform.browserName;
+  const storage = HWoWPlatform.storage.local;
   const automaticGuid = HWoWLocalPlayer.supports(site.profileId, HWoWSites.build(document, site));
   document.getElementById('hwow-firefox-panel')?.remove();
   const host = document.createElement('div');
@@ -25,7 +27,7 @@
     button.close{padding:1px 7px;border:0;font-size:23px;background:none;color:#999} .row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1} input{width:100%;font:12px ui-monospace,monospace;margin-top:8px}
     label{font-size:12px;color:#c6c4be} code{font:11px ui-monospace,monospace;user-select:all;display:block;padding:8px;background:#111217;border-radius:6px;overflow-wrap:anywhere}
     #status{font-size:13px;white-space:pre-line} #status[data-error=true]{color:#ffb1a2} textarea{width:100%;height:130px;resize:vertical;font:10px/1.5 ui-monospace,monospace;margin-top:8px} details summary{cursor:pointer;color:#c6c4be;font-size:12px}
-    .multiplier{font-size:42px;font-weight:650;letter-spacing:-1.5px;line-height:1.2;margin:12px 0;color:#f6be55}.presets{gap:4px}.presets button{padding:6px 3px;font-size:11px}.presets button[aria-pressed=true]{color:#201b12;background:#deb054;border-color:#deb054} input[type=range]{accent-color:#deb054;padding:0;margin:10px 0 0}
+    .multiplier{font-size:42px;font-weight:650;letter-spacing:-1.5px;line-height:1.2;margin:12px 0;color:#f6be55}.presets{gap:4px}.presets button{padding:6px 3px;font-size:11px}.presets button[aria-pressed=true]{color:#201b12;background:#deb054;border-color:#deb054} .language{width:auto;margin:0;padding:5px;font-size:12px} input[type=range]{accent-color:#deb054;padding:0;margin:10px 0 0}
   `;
   root.append(style);
   function el(tag, text, parent, cls) {
@@ -35,11 +37,17 @@
     (parent || root).append(node); return node;
   }
   const panel = el('section', '', root, 'panel');
-  panel.setAttribute('aria-label', 'H-WoW Firefox');
+  panel.setAttribute('aria-label', `H-WoW ${browserName}`);
   const header = el('header', '', panel);
-  el('h1', 'H-WoW · Firefox', header, 'gold');
+  el('h1', `H-WoW · ${browserName}`, header, 'gold');
+  const language = el('select', '', header, 'language');
+  language.setAttribute('aria-label', 'Язык');
+  for (const [value, name] of [['ru', 'RU'], ['en', 'EN']]) {
+    const option = el('option', name, language); option.value = value;
+  }
+  language.value = HWoWI18n.language;
   const close = el('button', '×', header, 'close'); close.setAttribute('aria-label', 'Скрыть панель');
-  el('div', `${site.title} / прототип 0.10.1`, panel, 'tag');
+  el('div', `${site.title} / 0.11.0`, panel, 'tag');
   const buildStatus = el('p', 'Сборка клиента: определяю…', panel, 'hint');
   const compatibilityStatus = el('p', 'Автопроверка совместимости — после поиска персонажа.', panel, 'hint');
   const status = el('p', 'Проверь доступ к памяти открытого клиента.', panel); status.id = 'status'; status.setAttribute('role', 'status');
@@ -55,10 +63,11 @@
   guid.readOnly = automaticGuid;
   const guidButtons = el('div', '', box, 'row');
   const pasteGuid = el('button', 'Вставить GUID', guidButtons);
+  pasteGuid.setAttribute('data-hwow-preserve-focus', '');
   const forgetGuid = el('button', 'Забыть ID', guidButtons);
   guidButtons.hidden = automaticGuid;
   const guidStatus = el('p', automaticGuid ? 'GUID будет прочитан при подключении.' :
-    'Можно вставить через кнопку или ⌘V / Ctrl+V. Firefox может показать меню «Вставить».', box, 'hint');
+    'Можно вставить через кнопку или ⌘V / Ctrl+V. Браузер может показать меню «Вставить».', box, 'hint');
   el('p', 'Команда в игре:', box, 'hint').hidden = automaticGuid;
   el('code', '/dump UnitGUID("player")', box).hidden = automaticGuid;
   const buttons = el('div', '', box, 'row');
@@ -98,14 +107,13 @@
   el('p', 'В пределах текущей карты. Остановись и подожди завершения проверки позиции.', teleportBox, 'hint');
   const catalogLabel = el('label', 'Быстрые точки', teleportBox);
   const locationMap = el('select', '', catalogLabel); locationMap.setAttribute('aria-label', 'Карта списка телепортов');
-  for (const [value, name] of [['1', 'Калимдор'], ['0', 'Восточные королевства'], ['530', 'Запределье / Луносвет / Экзодар'], ['571', 'Нордскол']]) {
-    const option = el('option', name, locationMap); option.value = value;
-  }
+  locationMap.disabled = true;
+  locationMap.title = 'Карта определяется автоматически.';
   const locationSearch = el('input', '', teleportBox); locationSearch.type = 'search'; locationSearch.placeholder = 'Поиск локации'; locationSearch.setAttribute('aria-label', 'Поиск точки телепорта');
   const locationList = el('select', '', teleportBox); locationList.setAttribute('aria-label', 'Точка телепорта');
   const locationInfo = el('p', '', teleportBox, 'hint');
   const fillLocation = el('button', 'Подставить координаты', teleportBox);
-  el('p', 'Выбери карту, где уже находится персонаж. Переход между континентами — обычным транспортом.', teleportBox, 'hint');
+  el('p', 'Карта определяется автоматически. Переход между континентами — обычным транспортом.', teleportBox, 'hint');
   const coordinateRow = el('div', '', teleportBox, 'row');
   const coordinates = {};
   for (const axis of ['x', 'y', 'z']) {
@@ -134,6 +142,8 @@
   el('p', 'Поиск и диагностика только читают память. Игровые функции запускаются отдельными кнопками.', panel, 'hint');
   let busy = false, connected = false, canCalibrate = false, hasFirst = false, clipboardBusy = false;
   let guidTouched = false;
+  let currentMap = null;
+  let visibleLocations = [];
   let trial = null;
   let teleporter = null, motionProbe = null, flight = null;
   function clientBuild() {
@@ -181,10 +191,10 @@
   function storeGuid(value) {
     // Serialize saves/removals so a late save cannot undo «Забыть ID».
     storedGuidWrite = storedGuidWrite.catch(() => {}).then(() => value ?
-      browser.storage.local.set({ [guidStoreKey]: value }) : browser.storage.local.remove(guidStoreKey));
+      storage.set({ [guidStoreKey]: value }) : storage.remove(guidStoreKey));
     return storedGuidWrite;
   }
-  if (!automaticGuid) browser.storage.local.get(guidStoreKey).then(saved => {
+  if (!automaticGuid) storage.get(guidStoreKey).then(saved => {
     if (guidTouched || busy || clipboardBusy || trial?.active || flight?.active || !saved[guidStoreKey]) return;
     try {
       guid.value = HWoWGuidInput.normalize(saved[guidStoreKey]);
@@ -204,14 +214,14 @@
     if (busy || clipboardBusy || trial?.active || flight?.active || motionProbe?.active) return;
     const clipboardGeneration = session.generation;
     clipboardBusy = true; setBusy(busy);
-    guidStatus.textContent = 'Если Firefox показал меню «Вставить», выбери этот пункт.';
+    guidStatus.textContent = 'Если браузер показал меню «Вставить», выбери этот пункт.';
     try {
       const text = await navigator.clipboard.readText();
       if (clipboardGeneration !== session.generation || busy || trial?.active || flight?.active || motionProbe?.active) return;
       applyGuidText(text);
     } catch (error) {
       guidStatus.textContent = error.name === 'NotAllowedError' ?
-        'Firefox не разрешил чтение. Нажми «Вставить GUID» ещё раз и выбери «Вставить» в меню.' :
+        'Браузер не разрешил чтение. Нажми «Вставить GUID» ещё раз и выбери «Вставить» в меню.' :
         error.message || 'Не получилось вставить GUID.';
     } finally { clipboardBusy = false; setBusy(busy); }
   }
@@ -238,37 +248,69 @@
     try { await storeGuid(null); guidStatus.textContent = 'Сохранённый ID удалён.'; }
     catch (_) { guidStatus.textContent = 'Не получилось удалить сохранённый ID.'; }
   });
-  function selectedLocation() { return HWoWLocations.locations.find(item => item.id === locationList.value); }
+  function localized(item, key) {
+    return HWoWI18n.language === 'en' ? item[`${key}En`] || item[key] : item[key];
+  }
+  function selectedLocation() { return visibleLocations.find(item => item.id === locationList.value); }
   function showLocationInfo() {
     const item = selectedLocation();
-    locationInfo.textContent = item ? `${item.name} · ${item.mapName}. ${item.note || ''}` : 'Точки не найдены.';
+    locationInfo.textContent = item ? `${localized(item, 'name')} · ${localized(item, 'mapName')}. ${localized(item, 'note') || ''}` :
+      currentMap === null ? 'Автофильтр станет доступен после подключения к персонажу.' :
+      locationSearch.value.trim() ? 'Точки не найдены.' : 'Нет точек для текущей карты.';
     setBusy(busy);
   }
   function renderLocations() {
     const previous = locationList.value;
+    const map = HWoWLocations.maps.find(item => item.mapID === currentMap);
+    locationMap.replaceChildren();
+    const mapName = map ? localized(map, 'name') : currentMap === null ? 'Карта определяется автоматически.' : HWoWI18n.t('Карта {id}', { id: currentMap });
+    const mapOption = el('option', currentMap === null ? mapName : `${mapName} (map ${currentMap})`, locationMap);
+    mapOption.value = currentMap === null ? '' : String(currentMap);
     locationList.replaceChildren();
-    const query = locationSearch.value.trim().toLocaleLowerCase('ru');
-    for (const item of HWoWLocations.locations) {
-      if (String(item.map) !== locationMap.value || (query &&
-          ![item.name, ...(item.aliases || [])].join(' ').toLocaleLowerCase('ru').includes(query))) continue;
-      const option = el('option', item.name, locationList); option.value = item.id;
+    visibleLocations = HWoWLocations.filter(site.profileId, currentMap, locationSearch.value);
+    for (const item of visibleLocations) {
+      const option = el('option', localized(item, 'name'), locationList); option.value = item.id;
     }
     if ([...locationList.options].some(option => option.value === previous)) locationList.value = previous;
     showLocationInfo();
   }
-  locationMap.addEventListener('change', renderLocations);
+  function setCurrentMap(value) {
+    const map = Number.isInteger(value) && value >= 0 ? value : null;
+    if (map === currentMap) return;
+    currentMap = map;
+    renderLocations();
+  }
   locationSearch.addEventListener('input', renderLocations);
   locationList.addEventListener('change', showLocationInfo);
   fillLocation.addEventListener('click', event => {
     if (!event.isTrusted || busy || motionProbe?.active || !teleporter) return;
-    const item = selectedLocation(); if (!item) return;
+    const item = selectedLocation(); if (!item || item.map !== currentMap) return;
     for (const axis of ['x', 'y', 'z']) coordinates[axis].value = String(item[axis]);
-    teleportStatus.textContent = `${item.name}: координаты подставлены. Карта назначения — ${item.mapName} (${item.map}).`;
+    teleportStatus.textContent = 'Координаты точки подставлены.';
   });
   renderLocations();
+  HWoWI18n.bind(root);
+  HWoWI18n.subscribe(() => {
+    language.value = HWoWI18n.language;
+    renderLocations();
+    renderMultiplier();
+  });
+  let languageTouched = false;
+  let languageWrite = Promise.resolve();
+  language.addEventListener('change', event => {
+    if (!event.isTrusted) return;
+    languageTouched = true;
+    HWoWI18n.setLanguage(language.value);
+    const value = HWoWI18n.language;
+    languageWrite = languageWrite.catch(() => {}).then(() => storage.set({ hwowLanguage: value })).catch(() => {});
+  });
+  storage.get('hwowLanguage').then(saved => {
+    if (!languageTouched && ['ru', 'en'].includes(saved.hwowLanguage)) HWoWI18n.setLanguage(saved.hwowLanguage);
+  }).catch(() => {});
   function connectClient() {
     if (busy || clipboardBusy || trial?.active || flight?.active || motionProbe?.active) return false;
     trial = null; teleporter = null; motionProbe = null; flight = null;
+    setCurrentMap(null);
     trialStatus.textContent = 'Сначала найди персонажа по GUID.';
     flightStatus.textContent = 'Сначала найди персонажа.';
     compatibilityStatus.textContent = 'Автопроверка совместимости — после поиска персонажа.';
@@ -289,6 +331,7 @@
   async function scanPlayer() {
     if (busy || clipboardBusy || trial?.active || flight?.active || motionProbe?.active || !connected) return;
     trial = null; teleporter = null; motionProbe = null; flight = null;
+    setCurrentMap(null);
     trialStatus.textContent = 'Ищу персонажа…'; flightStatus.textContent = 'Ищу персонажа…';
     compatibilityStatus.textContent = 'Проверяю совместимость текущего персонажа…';
     canCalibrate = false; hasFirst = false;
@@ -300,10 +343,7 @@
         result = session.discoverPlayer(clientBuild());
         guid.value = result.guid;
         guidStatus.textContent = 'GUID текущего персонажа определён автоматически.';
-        if ([...locationMap.options].some(option => option.value === String(result.localPlayer.map))) {
-          locationMap.value = String(result.localPlayer.map);
-          renderLocations();
-        }
+        setCurrentMap(result.localPlayer.map);
       } else {
         guid.value = HWoWGuidInput.normalize(guid.value);
         guidTouched = true;
@@ -343,6 +383,7 @@
       update(trial || teleporter || flight ? 'Персонаж найден. Доступные функции готовы.' :
         `Поиск завершён: ${result.speedCandidateCount} кандидатов. Данные доступны в отчёте.`);
     } catch (error) {
+      setCurrentMap(null);
       if (!session.memory) connected = false;
       trialStatus.textContent = 'Для включения нужен успешный поиск персонажа.';
       compatibilityStatus.textContent = 'Автопроверка не завершена. Остановись без ускорений и повтори поиск; для другого персонажа вставь его ID.';
@@ -482,9 +523,15 @@
   function setMultiplier(value) {
     if (busy || trial?.active) return;
     speedRange.value = String(value);
-    multiplierText.textContent = `${Number(value).toFixed(2).replace('.', ',')}×`;
+    renderMultiplier();
     for (const item of presetButtons) item.button.setAttribute('aria-pressed', String(item.value === Number(value)));
   }
+  function renderMultiplier() {
+    const locale = HWoWI18n.language === 'ru' ? 'ru-RU' : 'en-US';
+    multiplierText.textContent = `${Number(speedRange.value).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`;
+    for (const { button, value } of presetButtons) button.textContent = `${value.toLocaleString(locale)}×`;
+  }
+  renderMultiplier();
   speedRange.addEventListener('input', event => { if (event.isTrusted) setMultiplier(Number(speedRange.value)); });
   for (const { button, value } of presetButtons) button.addEventListener('click', event => { if (event.isTrusted) setMultiplier(value); });
   const trialMessage = state => ({
@@ -527,7 +574,9 @@
     if (!disableFlight()) { update('Полёт ещё активен. Остановись и повтори «Выключить полёт».', true); return; }
     trial = null; teleporter = null; flight = null; session.cancel(); hasFirst = false; canCalibrate = false;
     setBusy(busy); host.style.setProperty('display', 'none', 'important');
+    panelInput.focusGame();
   });
+  const panelInput = HWoWPanelInput.bind(root, { canvas: () => document.getElementById('canvas') || document.querySelector('canvas') });
   // Panel keys must not become movement commands. No listeners outside the panel.
   for (const event of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'wheel', 'paste', 'copy', 'cut', 'contextmenu'])
     root.addEventListener(event, evt => evt.stopPropagation());
@@ -542,6 +591,7 @@
     try {
       session.view();
       HWoWProfileDiagnostics.capture(session, guid.value, clientBuild());
+      setCurrentMap(session.report?.localPlayer?.map);
       if (trial || teleporter || flight) return;
     } catch (_) { /* A loading screen or replacement object needs fresh discovery. */ }
     const previousTrial = trial, previousFlight = flight, previousProbe = motionProbe;

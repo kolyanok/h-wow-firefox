@@ -1,200 +1,196 @@
-H-WoW Firefox 0.10.1
+H-WoW for Firefox and Chrome 0.11.0
+Experimental prerelease / Предварительный релиз
 
-Панель для https://lasthavens.com/play и https://play.shadopan.com/
-в настольном Firefox. Поддерживаются LastHavens WotLK 3.3.5 (12340)
-и ShadoPan MoP 5.4.8 (18414). Версия 0.10.1 добавляет автоматическое
-определение персонажа LastHavens на сборке ad50558279.
-Релиз предварительный.
+ENGLISH
 
-Совместимость проверяется по свежей структуре текущего персонажа.
-Для LastHavens используется профиль WotLK, для ShadoPan — профиль MoP.
-Новый номер загрузчика допускается при совпадении проверяемых полей
-соответствующего профиля. При изменении структуры нужна адаптация,
-автопроверка покажет несовпадение и оставит игровые функции недоступными.
+Supported pages:
+https://lasthavens.com/play — WotLK 3.3.5 (12340)
+https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
-Автоматическое определение персонажа доступно на сборках LastHavens
-ad50558279 и ShadoPan ff0e47602830. GUID читается из текущего объекта,
-подключение выполняется сразу при открытии панели. Полный поиск по памяти
-при этом не требуется. На старых и неизвестных сборках обоих сайтов
-доступен ручной GUID с полной структурной проверкой.
+INSTALLATION
 
-ФУНКЦИИ
+Firefox 109+: download H-WoW-Firefox-0.11.0.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.11.0
+Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
+and select the ZIP or manifest.json from the extracted folder. Repeat after
+restarting Firefox. A normal permanent Firefox installation requires Mozilla
+signing; this release is distributed for temporary loading.
 
-• Скорость бега и полёта 1,25–10×, общий множитель и кнопки включения/выключения.
-• Полёт: «Включить полёт» / «Выключить полёт».
-• Телепорт по X/Y/Z в пределах текущей карты, чтение текущей позиции.
-• Каталог из 34 точек: Остров ГМ, столицы, Бухта, Кабестан, популярные зоны.
-• Автоматическое определение персонажа на LastHavens ad50558279
-  и ShadoPan ff0e47602830.
-• Автоматическое восстановление подключения после смены мира
-  на этих же сборках обоих сайтов.
-• Вставка GUID из буфера и запоминание последнего проверенного ID.
-• Автоподключение с сохранённым ID и свежая проверка новых сборок.
-• Отдельные настройки GUID для LastHavens и ShadoPan.
+Chrome 102+: download and extract H-WoW-Chrome-0.11.0.zip. Open
+chrome://extensions, enable Developer mode, click Load unpacked and select
+the extracted folder containing manifest.json. Click Reload on its extension
+card after replacing files during an update.
 
-Скорость и полёт можно включать одновременно. Один множитель применяется
-к двум полям скорости: бегу и полёту. При выключении возвращаются обе скорости.
-Телепорт не меняет карту/континент и не гарантирует принятие позиции сервером.
+Before updating, land, disable speed and flight, and close the panel.
+Reload the game tab if it still contains a panel from an older version.
+
+CONNECTION AND CONTROLS
+
+Enter the game world, stand still without temporary speed effects, then click
+H-WoW in the extensions menu. Automatic character detection is available on
+LastHavens ad50558279 and ShadoPan ff0e47602830. If the world is still loading,
+wait for it to finish. The panel checks for a character once per second.
+Speed and flight are enabled with their own buttons.
+
+Speed: select 1.25–10x and click Enable. Disable restores the original running
+and flying speeds. Disable before changing the multiplier.
+
+Flight: click Enable flight. Default controls are Space to ascend, X to descend
+and W/S to move. Land before disabling flight. Mouse clicks on action buttons
+return focus to the game, so the game can receive movement and paste commands.
+Text inputs and selectors in the panel keep their normal editing behavior.
+
+Teleport: open Teleport to XYZ. My position fills the current coordinates.
+Enter X, Y and Z, click Teleport and stand still for the one-second check.
+The panel observes the position after 250 and 750 ms. Then take a step to
+check the actual movement. A position held in the client does not confirm
+acceptance by the server. Teleport changes XYZ within the current map.
+
+Quick locations: the catalog contains 68 points, with 58 available for WotLK
+and 57 for MoP. The list shows only the current map and expansion. Search
+accepts English and Russian names and aliases. Select a point, click Use
+coordinates, then Teleport. The catalog does not change maps. Reach other
+continents using regular game transport. On maps without entries, the list
+is empty and manual XYZ teleport remains available.
+
+The current map comes from the automatically detected player. Older/unknown
+builds using manual GUID entry do not expose automatic map filtering.
+
+After boats, zeppelins, portals or character replacement, the panel waits for
+the new object and reconnects on the supported automatic-detection builds.
+The chosen multiplier is preserved; enable speed and flight again after the
+transition. The heartbeat and discovery only read memory.
+
+Choose RU or EN in the panel header. The initial language follows the browser,
+and the chosen language is stored. Catalog labels and interface messages
+switch language; diagnostic JSON and user-entered values remain unchanged.
+
+MANUAL GUID ON OLDER OR UNKNOWN BUILDS
+
+1. Stand still without temporary speed effects and run in game chat:
+   /dump UnitGUID("player")
+2. Paste the GUID or the entire chat line into the panel. Use Paste GUID or
+   native Cmd+V / Ctrl+V. Firefox may show its Paste menu.
+3. Click Connect, then Find character. The full memory search may take time.
+4. Functions become available after a fresh successful structure check.
+   A verified GUID is saved separately for each site. Forget ID removes it.
+
+A new loader build number is accepted only when the fresh object structure
+matches the relevant WotLK or MoP profile. An incompatible structure requires
+an adaptation. Cached success or a known build number does not bypass checks.
+
+DIAGNOSTICS AND DATA
+
+Search, movement diagnostics, facing diagnostics and structure snapshots read
+memory. Before game functions write values, they check the current GUID,
+descriptor references, speed anchors, position copies, facing and flags.
+Memory/object replacement invalidates the previous binding.
+
+Closing the panel or hiding the game tab attempts to disable speed and flight.
+If restoration cannot be confirmed after losing access to the object, reload
+the game tab. If flight is still active, stop and retry Disable flight.
+
+The catalog is based on the native H-WoW list and historical database sources:
+https://github.com/kolyanok/h-wow-macos/blob/main/resources/TeleportLocations.json
+https://github.com/azerothcore/azerothcore-wotlk
+https://github.com/alexkulya/pandaria_5.4.8
+https://github.com/ProjectSkyfire/SkyFire_548
+Entries record their exact source and client family in locations.js. Locations
+from later expansions are excluded; changed areas have expansion-specific
+variants. Database provenance does not mean every destination was tested live.
+
+Firefox gameplay support was checked in previous releases on both clients.
+See the current release notes for this version's validation and live checks.
+
+Permissions are activeTab, scripting and storage. Storage holds the language
+and per-site verified GUID. There is no permanent clipboardRead permission;
+the optional Paste GUID button uses the browser's Clipboard API. The extension
+loads local code only and has no telemetry. Chrome runs memory access in the
+page's MAIN world, with an isolated bridge limited to those preferences.
+
+DEVELOPMENT
+
+Run node --test tests/*.test.cjs with Node on PATH.
+Build both packages using Python 3.9+:
+python3 scripts/package.py --output ../release-0.11.0
+The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
+
+РУССКИЙ
 
 УСТАНОВКА
 
-1. Скачай H-WoW-Firefox-0.10.1.zip из релиза
-   https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.10.1
-2. В Firefox открой about:debugging#/runtime/this-firefox.
-3. Нажми Load Temporary Add-on… / «Загрузить временное дополнение…».
-4. Выбери ZIP или распакуй весь архив и выбери manifest.json.
-5. Войди персонажем в мир. Открой H-WoW через меню расширений Firefox.
+Firefox 109+: скачай H-WoW-Firefox-0.11.0.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.11.0
+Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
+дополнение» и выбери ZIP либо manifest.json из распакованной папки.
+После перезапуска Firefox загрузи дополнение снова.
+
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.11.0.zip. Открой
+chrome://extensions, включи «Режим разработчика», нажми «Загрузить
+распакованное расширение» и выбери папку с manifest.json.
+После замены файлов нажми обновление на карточке расширения.
+
+Перед обновлением приземлись, выключи скорость и полёт, закрой панель.
+Если в игре осталась старая панель, перезагрузи игровую вкладку.
 
 ПОДКЛЮЧЕНИЕ
 
-LastHavens ad50558279 и ShadoPan ff0e47602830
+Войди персонажем в мир на https://lasthavens.com/play или
+https://play.shadopan.com/, остановись без временных ускорений и нажми H-WoW
+в меню расширений. На LastHavens ad50558279 и ShadoPan ff0e47602830
+персонаж определяется автоматически. Панель проверяет подключение раз
+в секунду и дожидается загрузки мира после транспорта или портала.
+Выбранный множитель сохраняется; игровые функции включаются кнопками.
 
-Войди персонажем в мир, стой пешком без временных ускорений и открой
-H-WoW через меню расширений Firefox. Панель сама определит GUID, текущую
-позицию и проверит доступные функции. При открытии до загрузки мира войди
-в него и нажми «Подключиться». Ускорение и полёт включаются вручную.
-
-На этих сборках обоих сайтов панель проверяет текущий объект персонажа
-раз в секунду. После корабля, дирижабля или портала она дожидается
-загрузки мира и автоматически заново определяет GUID, координаты и карту.
-При смене карты обновляется фильтр каталога. Выбранный множитель скорости
-сохраняется. Ускорение и полёт после перехода включаются соответствующими
-кнопками. Проверка подключения только читает память.
-
-Ручное подключение на старых и неизвестных сборках обоих сайтов
-
-1. Стой пешком, без временных ускорений. В игровом чате выполни:
-   /dump UnitGUID("player")
-2. Скопируй GUID или целую строку из чата. Нажми «Вставить GUID», затем
-   «Вставить» в меню Firefox, если оно появится. Также можно использовать
-   обычную вставку ⌘V / Ctrl+V или контекстное меню поля.
-   Панель сама выделит ID из текста и проверит его формат.
-3. Нажми «Подключиться», затем «Найти персонажа».
-   На проверенной установке LastHavens полный поиск занимал около 30–40 секунд.
-4. После поиска становятся доступны поддержанные функции.
-   После успешного поиска ID сохраняется в расширении. При следующем
-   открытии панели она сама подключается и ищет этого персонажа заново.
-   Автоподключение только читает память; игровые режимы включаются вручную.
-   Если персонаж другой, нажми «Стоп» и вставь его ID. «Забыть ID» удаляет
-   сохранённое значение. GUID хранится отдельно для каждого сайта.
-   Если мир ещё не загружен, войди в него и повтори поиск.
+На старых и неизвестных сборках выполни /dump UnitGUID("player") в чате.
+Вставь ID или строку из чата через кнопку либо Cmd+V / Ctrl+V. Firefox может
+показать системное меню «Вставить». Нажми «Подключиться», затем
+«Найти персонажа». Полный поиск по памяти может занять время.
+После успешной проверки GUID сохраняется отдельно для каждого сайта.
+«Забыть ID» удаляет сохранённое значение.
 
 УПРАВЛЕНИЕ
 
-Скорость: выбери множитель, нажми «Включить». «Выключить» возвращает
-исходную скорость. Для смены множителя сначала выключи ускорение.
+Скорость: выбери множитель 1,25–10x и нажми «Включить». «Выключить»
+восстанавливает исходную скорость бега и полёта. Перед сменой множителя
+сначала выключи ускорение.
 
-Полёт: нажми «Включить полёт» и верни фокус игре щелчком по игровому полю.
-Стандартные клавиши: пробел — вверх, X — вниз, W/S — вперёд/назад.
-Приземлись перед выключением: отключение полёта в воздухе может вызвать падение.
-Если игра сама снимет разрешение, панель отключит режим, без повторной записи.
+Полёт: нажми «Включить полёт». Пробел — вверх, X — вниз, W/S — движение
+при стандартных клавишах. Приземлись перед выключением полёта.
+После клика мышью по кнопке действия фокус возвращается игре, чтобы
+работали игровые клавиши и вставка. Поля панели редактируются обычным образом.
 
-Телепорт: раскрой «Телепорт по XYZ». «Моя позиция» заполняет текущие координаты.
-Стоя на месте, введи X, Y и Z назначения и нажми «Телепорт». Подожди одну
-секунду, затем сделай шаг для проверки реального перемещения. Панель
-проверяет позицию через 250 и 750 мс после записи. Если игра заменила
-координаты, появится сообщение об этом. Удержание позиции в клиенте
-не означает подтверждения от сервера.
+Телепорт: раскрой «Телепорт по XYZ». «Моя позиция» загружает текущие XYZ.
+Введи координаты и нажми «Телепорт». Подожди одну секунду, затем сделай шаг
+для проверки перемещения. Панель проверяет позицию через 250 и 750 мс.
+Удержание позиции в клиенте не означает подтверждения от сервера.
+Телепорт работает в пределах текущей карты.
 
-Быстрые точки: раскрой «Телепорт по XYZ», выбери текущую карту, при желании
-введи название в поиск, выбери точку и нажми «Подставить координаты».
-Затем нажми «Телепорт». Карта списка только фильтрует точки, не меняет
-карту персонажа. Нужный континент сначала достигается обычным транспортом.
-В каталоге 34 точки для Калимдора, Восточных королевств, карты 530
-(Запределье/Луносвет/Экзодар) и Нордскола. Координаты из AzerothCore WotLK;
-каждая точка не проверялась отдельно в живой игре, включая MoP.
-Ручной ввод XYZ доступен в пределах любой текущей карты персонажа,
-в том числе на картах, для которых в каталоге нет готовых точек.
+Быстрые точки: в каталоге 68 точек, из них 58 для WotLK и 57 для MoP.
+Список автоматически фильтруется по дополнению и текущей карте. Поиск
+работает на русском и английском. Выбери точку, нажми «Подставить
+координаты», затем «Телепорт». На другой континент сначала перейди обычным
+транспортом. После смены карты список обновится. Если точек на карте нет,
+остаётся ручной ввод XYZ. Автофильтр требует сборку с автоматическим
+определением персонажа; при ручном GUID на неизвестной сборке карта недоступна.
+
+Выбери RU или EN в заголовке панели. Язык запоминается. Пользовательские
+значения и диагностический JSON сохраняются в исходном виде.
+
+Поиск и диагностика только читают память. Перед изменением игровых данных
+заново проверяются GUID, ссылки на дескриптор, таблица скоростей, координаты,
+направление и флаги. Смена объекта или памяти отменяет старую привязку.
+
+Каталог расширен по списку обычного H-WoW и историческим базам WotLK/MoP.
+Места поздних дополнений исключены. Изменённые города имеют отдельные
+варианты для разных дополнений. Источники записаны в locations.js.
+Каждая точка отдельно в живой игре не проверялась.
 
 Закрытие панели и скрытие игровой вкладки пытаются выключить скорость
-и полёт. При сообщении, что полёт ещё активен, остановись и повтори выключение.
-Если восстановление не подтверждено из-за потери доступа к объекту,
+и полёт. Если полёт ещё активен, остановись и повтори выключение.
+Если восстановление не подтверждено после потери доступа к объекту,
 перезагрузи вкладку игры.
 
-ОБНОВЛЕНИЕ
-
-Перед обновлением или удалением расширения приземлись, выключи скорость
-и полёт, затем закрой панель кнопкой ×. В about:debugging нажми Reload
-и снова открой H-WoW через меню расширений. Если осталась старая панель,
-перезагрузка вкладки игры удалит её; после входа понадобится новый поиск.
-
-Временная установка исчезает после перезапуска Firefox. Для повторного
-запуска снова загрузи manifest.json. Обычная постоянная установка требует
-подписи Mozilla; отключать проверку подписей не требуется.
-
-ДИАГНОСТИКА И ПРОВЕРКИ
-
-Поиск, проверка движения и проверка направления только читают память.
-Обычный запуск функций не требует повторной диагностики W/S.
-После каждого определения персонажа или нового поиска и перед включением
-проверяются свежие данные:
-GUID и обе ссылки на дескриптор, заголовок объекта, семь постоянных значений
-таблицы скоростей, исходные скорости, две координатные копии, два направления
-и слово движения. Для полёта/телепорта учитывается уже включённое парное
-ускорение. Успех старого снимка или совпадение номера сборки не заменяют
-новую проверку. Ни код, ни смещения не скачиваются с сервера.
-На ShadoPan ff0e47602830 дополнительно проверяется цепочка ActivePlayer.
-На LastHavens ad50558279 используется цепочка текущего персонажа через
-поток игры и его менеджер объектов. Эти проверки обнаруживают смену
-персонажа, менеджера объектов и карты и запускают повторное подключение.
-В версии 0.5 исправлен слишком строгий порог распознавания движения:
-реальный отчёт с 22/35 и 23/35 совпадениями теперь распознаётся корректно.
-Видимый отчёт содержит связанные с персонажем кандидаты и общие счётчики;
-полные дампы памяти не сохраняются и никуда не отправляются.
-
-Автоматические тесты проверяют поиск, совместимость новых номеров сборки,
-отказ при изменённых полях, две скорости, обе копии XYZ, флаги полёта,
-общую память и восстановление без затирания новых данных игры.
-Пользователь подтвердил ускорение и возврат скорости в живой игре.
-Поле движения найдено по реальному пятифазному отчёту W/S.
-В версии 0.6 телепорт обновляет текущую позицию и её копию; прежняя версия
-меняла только копию и могла сообщить об успехе без перемещения.
-В версии 0.6 пользователь подтвердил реальное перемещение после шага,
-ускорение полёта при ×5 и возврат исходной скорости после выключения.
-В версии 0.7 в живом Firefox160 наблюдались успешная вставка GUID,
-успешный поиск и заполнение координат Оргриммара из нового каталога.
-При обновлении 0.8 подтверждена подстановка сохранённого ID после
-перезагрузки расширения. Запуск после полного перезапуска Firefox отдельно
-не проверялся.
-
-В 0.8 номер сборки показывается в панели. Неизвестную сборку можно исследовать
-через «Снимок структуры» и «Проверить движение» без включения игровых
-функций. Снимки привязываются к GUID/ссылкам текущего объекта, содержат
-только фиксированные поля и не меняют память. Проверка W/S требует
-полного отпускания клавиш в паузах; её нулевой результат не является
-автоматическим доказательством несовместимости.
-Для 72ac832f86 живой снимок и W/S подтвердили прежние смещения, таблицу
-скоростей, две копии XYZ, направление и слово флагов движения.
-0.9 также проверяется тестами на неизвестном номере ffeeddccbb: он отсутствует
-в исходниках контроллеров и проходит только при совпавшей свежей структуре.
-Пользователь подтвердил на 72ac832f86 работу движения, ускорения полёта
-и телепорта после обновления 0.8.
-
-Разрешения расширения: activeTab, scripting и storage. storage хранит
-последний проверенный GUID отдельно для каждого сайта. Постоянного
-разрешения clipboardRead нет, буфер читается только по нажатию кнопки
-через штатное меню Firefox.
-Запуск — на https://lasthavens.com/play или https://play.shadopan.com/
-после нажатия значка. Весь код локальный,
-нет загрузки удалённых скриптов и телеметрии.
-
-Документация временной установки:
-https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/
-
-Координаты каталога:
-https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/game_tele.sql
-
-Вставка через системное меню Firefox:
-https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Interact_with_the_clipboard
-
-В 0.10.0 пользователь подтвердил на ShadoPan ff0e47602830 ускорение,
-телепорт и полёт в живой игре. Подключение через ActivePlayer проверено
-на текущем персонаже.
-
-В 0.10.1 для LastHavens ad50558279 цепочка потока игры и менеджера объектов
-определена по текущему WebAssembly-модулю. После входа в живой мир
-подтверждены GUID текущего персонажа, связи его объекта и исходные скорости
-бега и полёта 7/7. В расширении проверены автоматическое подключение,
-включение и выключение ускорения и полёта с восстановлением исходных значений.
-Автоматические проверки покрывают смену TLS, списка объектов и карты.
-Телепорт LastHavens ранее проверялся в живой игре на прошлых сборках.
+Разрешения: activeTab, scripting и storage. Сохраняются язык и проверенный
+GUID отдельно для каждого сайта. Постоянного разрешения clipboardRead нет.
+Код локальный, удалённые скрипты не загружаются, телеметрии нет.

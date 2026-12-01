@@ -13,8 +13,8 @@
   const pause = () => new Promise(resolve => setTimeout(resolve, 0));
 
   function pageMemory() {
-    const page = window.wrappedJSObject;
-    if (!page) throw new Error('Нужен Firefox: объект страницы недоступен.');
+    const page = window.wrappedJSObject || (globalThis.HWoWPlatform?.mainWorld === true ? window : null);
+    if (!page) throw new Error('Объект игры недоступен. Перезагрузи расширение и вкладку игры.');
     const site = sites.current();
     if (!site) throw new Error('Открой поддерживаемую страницу игры.');
     const descriptor = Object.getOwnPropertyDescriptor(page, site.memoryName);
@@ -32,7 +32,7 @@
         throw new Error('unsupported size');
       return buffer;
     } catch (_) {
-      throw new Error('Firefox не предоставил доступ к буферу WebAssembly. Нужна адаптация подключения.');
+      throw new Error('Браузер не предоставил доступ к буферу WebAssembly. Нужна адаптация подключения.');
     }
   }
 
@@ -80,7 +80,7 @@
       const memory = this.provider();
       const buffer = getBuffer(memory);
       this.memory = memory;
-      this.report = { version: '0.10.1', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
+      this.report = { version: '0.11.0', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
         shared: typeof SharedArrayBuffer !== 'undefined' &&
           Object.prototype.toString.call(buffer) === '[object SharedArrayBuffer]',
         speedCandidates: [], guidMatches: [], descriptorCandidates: [], complete: false };

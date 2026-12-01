@@ -1,0 +1,306 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const source = name => fs.readFileSync(path.join(root, name), 'utf8');
+const run = (context, name) => vm.runInContext(source(name), context, { filename: name });
+const plain = value => JSON.parse(JSON.stringify(value));
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const SHADO = 'https://play.shadopan.com/';
+const LAST = 'https://lasthavens.com/play';
+const GUID = '0x1122334455667788';
+
+function storageFixture(initial = {}) {
+  const values = { ...initial };
+  const calls = [];
+  const local = {
+    async get(keys) {
+      calls.push(['get', plain(keys)]);
+      const names = typeof keys === 'string' ? [keys] : keys;
+      return Object.fromEntries(names.filter(key => Object.hasOwn(values, key)).map(key => [key, values[key]]));
+    },
+    async set(input) {
+      calls.push(['set', plain(input)]);
+      Object.assign(values, input);
+    },
+    async remove(keys) {
+      calls.push(['remove', plain(keys)]);
+      for (const key of typeof keys === 'string' ? [keys] : keys) delete values[key];
+    }
+  };
+  return { values, calls, local };
+}
+
+function pageWorld(url, extension = null) {
+  const location = new URL(url);
+  const listeners = new Map();
+  const window = {
+    addEventListener(type, listener) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(listener);
+    }
+  };
+  const context = vm.createContext({
+    URL, location, window, setTimeout, clearTimeout,
+    ...(extension ? { browser: extension } : {})
+  });
+  run(context, 'sites.js');
+  return { context, window, location, listeners };
+}
+
+function bridgeFixture(url = SHADO, initial = {}) {
+  const storage = storageFixture(initial);
+  const isolated = pageWorld(url, { runtime: { id: 'test-extension' }, storage: { local: storage.local } });
+  const main = pageWorld(url);
+  const worlds = [isolated, main];
+  for (const world of worlds) {
+    world.window.postMessage = (message, targetOrigin) => {
+      assert.equal(targetOrigin, world.location.origin);
+      queueMicrotask(() => {
+        for (const recipient of worlds) {
+          for (const listener of recipient.listeners.get('message') || []) {
+            listener({ source: recipient.window, origin: recipient.location.origin, data: structuredClone(message) });
+          }
+        }
+      });
+    };
+  }
+  run(isolated.context, 'chrome-storage.js');
+  run(main.context, 'chrome-bootstrap.js');
+  run(main.context, 'platform.js');
+  return { storage, isolated, main, local: main.context.HWoWPlatform.storage.local };
+}
+
+test('Firefox platform keeps preference access in its extension world', async () => {
+  const storage = storageFixture();
+  const world = pageWorld(LAST, { runtime: { id: 'firefox-id' }, storage: { local: storage.local } });
+  run(world.context, 'platform.js');
+  const platform = world.context.HWoWPlatform;
+  assert.equal(platform.browserName, 'Firefox');
+  assert.equal(platform.mainWorld, false);
+  assert.equal(platform.storage.local, storage.local);
+  await platform.storage.local.set({ hwowLanguage: 'en' });
+  assert.equal(storage.values.hwowLanguage, 'en');
+  assert.ok(Object.isFrozen(platform));
+});
+
+test('Chrome MAIN runtime round-trips current-site GUID and language without extension APIs', async () => {
+  for (const [url, guidKey] of [[LAST, 'lastVerifiedPlayerGuid'], [SHADO, 'lastVerifiedPlayerGuid.shadopan']]) {
+    const fixture = bridgeFixture(url);
+    assert.equal(fixture.main.context.browser, undefined);
+    assert.equal(fixture.main.context.chrome, undefined);
+    assert.equal(fixture.main.context.HWoWPlatform.browserName, 'Chrome');
+    assert.equal(fixture.main.context.HWoWPlatform.mainWorld, true);
+    await fixture.local.set({ [guidKey]: GUID, hwowLanguage: 'en' });
+    assert.deepEqual(plain(await fixture.local.get([guidKey, 'hwowLanguage'])), { [guidKey]: GUID, hwowLanguage: 'en' });
+    await fixture.local.remove(guidKey);
+    assert.deepEqual(plain(await fixture.local.get(guidKey)), {});
+    assert.equal(fixture.storage.values.hwowLanguage, 'en');
+  }
+});
+
+test('Chrome bridge rejects foreign keys, arbitrary operations and malformed values before storage', async () => {
+  const fixture = bridgeFixture();
+  const invalid = [
+    () => fixture.local.get('secret'),
+    () => fixture.local.get('lastVerifiedPlayerGuid'),
+    () => fixture.local.get(null),
+    () => fixture.local.get({ secret: null }),
+    () => fixture.local.set({ hwowLanguage: 'de' }),
+    () => fixture.local.set({ 'lastVerifiedPlayerGuid.shadopan': '0x0' }),
+    () => fixture.local.set({ 'lastVerifiedPlayerGuid.shadopan': '0x0000000000000000' }),
+    () => fixture.local.set({ 'lastVerifiedPlayerGuid.shadopan': 1234 }),
+    () => fixture.local.set({ secret: 'value', hwowLanguage: 'en' }),
+    () => fixture.local.remove(['hwowLanguage', 'secret'])
+  ];
+  for (const operation of invalid) await assert.rejects(operation(), /preference/i);
+  assert.deepEqual(fixture.storage.calls, []);
+
+  const replies = [];
+  fixture.main.window.addEventListener('message', event => {
+    if (event.data?.direction === 'response') replies.push(event.data);
+  });
+  fixture.main.window.postMessage({ channel: 'hwow-preferences-v1', direction: 'request', id: 99,
+    method: 'clear', value: 'hwowLanguage' }, fixture.main.location.origin);
+  await flush();
+  assert.match(replies.find(reply => reply.id === 99).error, /operation/i);
+  assert.deepEqual(fixture.storage.calls, []);
+});
+
+test('Chrome bridge filters existing invalid preferences and does not leak other site settings', async () => {
+  const fixture = bridgeFixture(SHADO, {
+    hwowLanguage: 'de', 'lastVerifiedPlayerGuid.shadopan': 'broken',
+    lastVerifiedPlayerGuid: GUID, secret: 'private'
+  });
+  assert.deepEqual(plain(await fixture.local.get(['hwowLanguage', 'lastVerifiedPlayerGuid.shadopan'])), {});
+  assert.deepEqual(fixture.storage.calls, [['get', ['hwowLanguage', 'lastVerifiedPlayerGuid.shadopan']]]);
+});
+
+test('Chrome preference messages require the same page source, origin and supported route', async () => {
+  const fixture = bridgeFixture();
+  const listeners = fixture.isolated.listeners.get('message');
+  const message = { channel: 'hwow-preferences-v1', direction: 'request', id: 1,
+    method: 'set', value: { hwowLanguage: 'en' } };
+  const send = overrides => listeners.forEach(listener => listener({
+    source: fixture.isolated.window, origin: fixture.isolated.location.origin,
+    data: message, ...overrides
+  }));
+  send({ source: {} });
+  send({ origin: 'https://evil.example' });
+  send({ data: { ...message, channel: 'another-channel' } });
+  send({ data: { ...message, direction: 'response' } });
+  send({ data: { ...message, id: -1 } });
+  fixture.isolated.location.pathname = '/unrelated';
+  send({});
+  await flush();
+  assert.deepEqual(fixture.storage.calls, []);
+});
+
+test('unsupported pages install neither the Chrome marker nor preference bridge', () => {
+  const storage = storageFixture();
+  const world = pageWorld('https://play.shadopan.com/other', {
+    runtime: { id: 'test-extension' }, storage: { local: storage.local }
+  });
+  for (const file of ['chrome-storage.js', 'chrome-bootstrap.js', 'platform.js']) run(world.context, file);
+  assert.equal(world.context.HWoWChromeMain, undefined);
+  assert.equal(world.context.HWoWPlatform, undefined);
+  assert.equal(world.listeners.get('message'), undefined);
+});
+
+test('MAIN memory access is explicit, branded and never invokes a game memory getter', () => {
+  function engineWorld(options = {}) {
+    const world = pageWorld(SHADO);
+    Object.assign(world.context, {
+      WebAssembly, DataView, SharedArrayBuffer,
+      HWoWProfiles: require('../profiles.js'), HWoWLocalPlayer: require('../local-player.js'),
+      ...options
+    });
+    run(world.context, 'engine.js');
+    return world;
+  }
+  const memory = new WebAssembly.Memory({ initial: 1 });
+  const main = engineWorld({ HWoWPlatform: { mainWorld: true } });
+  main.window.nfMemory = memory;
+  assert.equal(new main.context.HWoWMemory.Session().connect().bytes, memory.buffer.byteLength);
+
+  const isolated = engineWorld();
+  isolated.window.nfMemory = memory;
+  assert.throws(() => new isolated.context.HWoWMemory.Session().connect());
+  isolated.window.wrappedJSObject = { nfMemory: memory };
+  assert.equal(new isolated.context.HWoWMemory.Session().connect().bytes, memory.buffer.byteLength);
+
+  let getters = 0;
+  Object.defineProperty(main.window, 'nfMemory', { configurable: true, get() { getters++; return memory; } });
+  assert.throws(() => new main.context.HWoWMemory.Session().connect());
+  assert.equal(getters, 0);
+  Object.defineProperty(main.window, 'nfMemory', { configurable: true, value: { buffer: memory.buffer } });
+  assert.throws(() => new main.context.HWoWMemory.Session().connect());
+});
+
+function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false) {
+  const scripts = [];
+  const imports = [];
+  const badges = [];
+  const storage = storageFixture({ hwowLanguage: 'en' });
+  let clicked;
+  const extension = {
+    runtime: { id: 'test-extension', getManifest: () => chrome ?
+      { background: { service_worker: 'background.js' } } : { background: { scripts: ['sites.js', 'background.js'] } } },
+    i18n: { getUILanguage: () => 'en' },
+    storage: { local: storage.local },
+    action: {
+      onClicked: { addListener(listener) { clicked = listener; } },
+      async setBadgeText(value) { badges.push(value); },
+      async setBadgeBackgroundColor() {}, async setTitle() {}
+    },
+    scripting: { async executeScript(spec) {
+      scripts.push(spec);
+      if (spec.func) return [{ frameId: 0, result: liveURL }];
+      return [{ frameId: 0, ...(failFiles ? { error: 'Permission denied' } : { result: undefined }) }];
+    } }
+  };
+  const context = vm.createContext({
+    URL, navigator: { language: 'en' }, [chrome ? 'chrome' : 'browser']: extension,
+    ...(chrome ? { importScripts(file) { imports.push(file); run(context, file); } } : {})
+  });
+  if (chrome) context.self = context;
+  else run(context, 'sites.js');
+  run(context, 'background.js');
+  return { scripts, imports, badges, async click(url = SHADO) { clicked({ id: 7, url }); await flush(); } };
+}
+
+test('Chrome service worker injects the preference bridge isolated before the MAIN game runtime', async () => {
+  const fixture = backgroundFixture(true);
+  await fixture.click();
+  assert.deepEqual(fixture.imports, ['sites.js']);
+  const files = fixture.scripts.filter(spec => spec.files);
+  assert.equal(files.length, 2);
+  assert.equal(files[0].world, 'ISOLATED');
+  assert.deepEqual(plain(files[0].files), ['sites.js', 'chrome-storage.js']);
+  assert.equal(files[1].world, 'MAIN');
+  for (const name of ['chrome-bootstrap.js', 'platform.js', 'i18n.js', 'engine.js', 'content.js'])
+    assert.ok(files[1].files.includes(name), name);
+  assert.ok(files[1].files.indexOf('platform.js') < files[1].files.indexOf('i18n.js'));
+  assert.ok(files[1].files.indexOf('i18n.js') < files[1].files.indexOf('content.js'));
+  for (const spec of fixture.scripts) assert.deepEqual(plain(spec.target), { tabId: 7, frameIds: [0] });
+});
+
+test('Firefox runtime remains isolated and receives the shared platform before localization', async () => {
+  const sameSite = backgroundFixture(false, LAST);
+  await sameSite.click(LAST);
+  const files = sameSite.scripts.filter(spec => spec.files);
+  assert.equal(files.length, 1);
+  assert.notEqual(files[0].world, 'MAIN');
+  assert.ok(files[0].files.includes('platform.js'));
+  assert.ok(files[0].files.includes('i18n.js'));
+  assert.ok(!files[0].files.includes('chrome-storage.js'));
+  assert.ok(files[0].files.indexOf('platform.js') < files[0].files.indexOf('i18n.js'));
+});
+
+test('background refuses unsupported and navigated pages before game runtime injection', async () => {
+  for (const chrome of [false, true]) {
+    const unsupported = backgroundFixture(chrome);
+    await unsupported.click('https://evil.example/');
+    assert.equal(unsupported.scripts.length, 0);
+    const navigated = backgroundFixture(chrome, 'https://play.shadopan.com/other');
+    await navigated.click();
+    assert.equal(navigated.scripts.filter(spec => spec.files).length, 0);
+    const changedSite = backgroundFixture(chrome, LAST);
+    await changedSite.click(SHADO);
+    assert.equal(changedSite.scripts.filter(spec => spec.files).length, 0);
+  }
+});
+
+test('failed Chrome bridge injection prevents MAIN execution and releases the tab lock', async () => {
+  const fixture = backgroundFixture(true, SHADO, true);
+  await fixture.click();
+  await fixture.click();
+  assert.equal(fixture.scripts.filter(spec => spec.files).length, 2);
+  assert.ok(fixture.scripts.filter(spec => spec.files).every(spec => spec.world === 'ISOLATED'));
+  assert.equal(fixture.badges.at(-1).text, '!');
+});
+
+test('Chrome manifest uses its service worker and raster icons with the same minimal permissions', () => {
+  const firefox = JSON.parse(source('manifest.json'));
+  const chrome = JSON.parse(source('manifest.chrome.json'));
+  assert.equal(chrome.manifest_version, 3);
+  assert.equal(chrome.background.service_worker, 'background.js');
+  assert.equal(chrome.background.scripts, undefined);
+  assert.equal(chrome.browser_specific_settings, undefined);
+  assert.deepEqual([...chrome.permissions].sort(), ['activeTab', 'scripting', 'storage']);
+  assert.deepEqual([...firefox.permissions].sort(), [...chrome.permissions].sort());
+  assert.equal(chrome.host_permissions, undefined);
+  assert.ok(Number(chrome.minimum_chrome_version) >= 102);
+  for (const [size, icon] of Object.entries(chrome.icons)) {
+    assert.match(icon, /\.png$/);
+    const png = fs.readFileSync(path.join(root, icon));
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+    assert.equal(png.readUInt32BE(16), Number(size));
+    assert.equal(png.readUInt32BE(20), Number(size));
+  }
+});

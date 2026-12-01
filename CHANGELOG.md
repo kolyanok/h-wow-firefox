@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.0
+
+- Added a Chrome Manifest V3 package with a service worker, PNG icons and access to the game memory in the page's MAIN world. Extension preferences use a limited isolated bridge. Firefox retains its isolated runtime.
+- Added an English/Russian switch, saved language preference and bilingual catalog labels and search.
+- Fixed focus after mouse clicks on action buttons and panel close so the game continues to receive keyboard and clipboard paste input. Panel fields keep normal text editing.
+- Expanded the catalog from 34 to 68 locations: 58 for WotLK and 57 for MoP. Imported relevant native H-WoW destinations, checked historical coordinates and added separate variants for changed areas. Later-expansion locations are excluded.
+- Added automatic filtering by expansion and the current character's map. The list refreshes after world transitions and stays empty on maps without catalog entries. Manual XYZ teleport remains available.
+- Added a reproducible Python packaging script for both browser archives and unpacked folders.
+
+По-русски:
+
+- Добавлена версия для Chrome с Manifest V3, отдельным манифестом и PNG-иконками.
+- Добавлены английский интерфейс, переключатель RU/EN и сохранение выбранного языка. Названия и поиск точек доступны на обоих языках.
+- Исправлен фокус после кликов мышью по кнопкам действий и закрытия панели: игра снова принимает клавиши и вставку из буфера. В полях панели сохраняется обычное редактирование.
+- Каталог расширен с 34 до 68 точек: 58 для WotLK и 57 для MoP. Перенесены подходящие места из обычного H-WoW, координаты сверены с историческими базами. Для изменённых мест добавлены отдельные варианты, точки поздних дополнений исключены.
+- Список автоматически фильтруется по дополнению и текущей карте, обновляется после порталов и транспорта. На картах без готовых точек остаётся ручной ввод XYZ.
+- Добавлена сборка двух браузерных архивов и распакованных папок через Python.
+
 ## 0.10.1
 
 Предварительный релиз с автоматическим подключением LastHavens WotLK 3.3.5 (12340).

@@ -1,31 +1,71 @@
-# H-WoW Firefox
+# H-WoW for Firefox and Chrome
 
-Экспериментальное расширение для LastHavens и ShadoPan в настольном Firefox. Версия **0.10.1** опубликована как предварительный релиз.
+**0.11.0 · experimental prerelease.** English and Russian interface for the LastHavens and ShadoPan browser clients.
 
-| Клиент | Версия WoW | Подключение |
+| Game | WoW version | Automatic character detection |
 | --- | --- | --- |
-| LastHavens | WotLK 3.3.5 (12340) | Автоматическое определение персонажа на сборке `ad50558279` |
-| ShadoPan | MoP 5.4.8 (18414) | Автоматическое определение персонажа на сборке `ff0e47602830` |
+| [LastHavens](https://lasthavens.com/play) | WotLK 3.3.5 (12340) | Build `ad50558279` |
+| [ShadoPan](https://play.shadopan.com/) | MoP 5.4.8 (18414) | Build `ff0e47602830` |
 
-Доступны множитель скорости бега и полёта 1,25–10×, полёт, телепорт по XYZ в пределах текущей карты и каталог из 34 точек. Пользователь подтвердил ускорение, телепорт и полёт на указанной сборке ShadoPan.
-На LastHavens `ad50558279` в живом мире проверены автоматическое подключение, включение и выключение ускорения и полёта с восстановлением исходных значений. Телепорт LastHavens ранее проверялся на прошлых сборках.
+Features include running and flying speed 1.25–10×, flight, same-map XYZ teleport, automatic character detection and recovery after world transitions. The teleport catalog includes **68 locations: 58 for WotLK and 57 for MoP**, with separate variants where the world changed. Search accepts English and Russian names. The list automatically shows destinations on the character's current map, including Pandaria on MoP, and refreshes after portals and transport. Maps without catalog entries show an empty list; manual XYZ entry remains available.
 
-## Установка
+## Install
 
-1. Скачайте `H-WoW-Firefox-0.10.1.zip` из [GitHub Releases](https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.10.1).
-2. Откройте `about:debugging#/runtime/this-firefox` и нажмите **Загрузить временное дополнение**.
-3. Выберите ZIP или распакуйте его и выберите `manifest.json`. После перезапуска Firefox повторите загрузку.
+Download the matching archive from [Releases](https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.11.0).
 
-## Подключение
+**Firefox 109+**
 
-**ShadoPan.** Войдите персонажем в мир на [play.shadopan.com](https://play.shadopan.com/), стойте пешком без временных ускорений и откройте H-WoW через меню расширений Firefox. На сборке `ff0e47602830` панель сразу определяет персонажа и проверяет его данные. Ускорение и полёт включаются отдельными кнопками.
+1. Download `H-WoW-Firefox-0.11.0.zip`.
+2. Open `about:debugging#/runtime/this-firefox` and select **Load Temporary Add-on…**.
+3. Select the ZIP, or extract it and select `manifest.json`. Load it again after restarting Firefox.
 
-**LastHavens.** Войдите персонажем в мир на [lasthavens.com/play](https://lasthavens.com/play) и откройте H-WoW. На сборке `ad50558279` панель определяет текущего персонажа автоматически.
+**Chrome 102+**
 
-На этих сборках обоих сайтов панель раз в секунду проверяет текущего персонажа. После корабля, дирижабля или портала она дожидается загрузки мира и заново привязывает GUID, координаты и фильтр карты. Выбранный множитель сохраняется. Ускорение и полёт после перехода включаются кнопками.
+1. Download and extract `H-WoW-Chrome-0.11.0.zip`.
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Select **Load unpacked**, then choose the extracted folder containing `manifest.json`.
+4. Pin H-WoW if desired. Use **Reload** on the extension card after replacing its files.
 
-На старых и неизвестных сборках обоих сайтов доступен ручной ввод GUID. Выполните `/dump UnitGUID("player")` в игровом чате и вставьте результат в панель. Нажмите **Подключиться**, затем **Найти персонажа**. Совпадение свежей структуры с профилем клиента определяет доступность функций. Проверенный GUID сохраняется отдельно для каждого сайта.
+## Use
 
-Каталог содержит точки из AzerothCore WotLK. Каждая точка отдельно в MoP не проверена. Ручной ввод XYZ доступен на любой текущей карте.
+Log into the game world, stand still without temporary speed effects, and click H-WoW in the browser's extensions menu. Supported builds connect automatically. Enable speed and flight with their buttons. Mouse clicks on action buttons return focus to the game, preserving game keyboard and clipboard input. Text fields in the panel retain normal editing behavior.
 
-Подробное управление, диагностика и происхождение координат описаны в [README.txt](README.txt). Изменения перечислены в [CHANGELOG.md](CHANGELOG.md).
+Choose **EN** or **RU** in the header. The initial language follows the browser; the selected language is saved. Under **Teleport to XYZ**, search for a destination, select it and click **Use coordinates**, then **Teleport**. The catalog's map is detected automatically. Travel between continents using the game's regular transport.
+
+On the two builds listed above, the panel checks the current character once per second. After a boat, zeppelin or portal transition, it waits for the world to load and reconnects. The selected multiplier is preserved. Re-enable speed and flight using their buttons after a transition.
+
+Older and unknown builds allow manual GUID entry. Run `/dump UnitGUID("player")` in game chat, paste the result, click **Connect**, then **Find character**. Functions become available only when the current structure matches the client profile. The verified GUID is saved separately for each site. Automatic map filtering requires a build with automatic character detection.
+
+The catalog draws from the [native H-WoW list](https://github.com/kolyanok/h-wow-macos/blob/main/resources/TeleportLocations.json) and historical WotLK/MoP database coordinates. Locations from later expansions are excluded. Coordinates were checked against database sources; each destination has not been tested in a live game. Sources are recorded in `locations.js`.
+
+Firefox gameplay support was checked in previous releases on both clients. Chrome support and the changes in this release have separate automated checks; see the release notes for live verification. Detailed controls and diagnostics are in [README.txt](README.txt), and changes are in [CHANGELOG.md](CHANGELOG.md).
+
+## Development
+
+Run `node --test tests/*.test.cjs` with Node on your PATH. Build both browser packages with Python 3.9+:
+
+```sh
+python3 scripts/package.py --output ../release-0.11.0
+```
+
+The script creates browser-specific ZIPs, unpacked folders and `SHA256SUMS.txt` outside the source repository. Chrome receives its own manifest and PNG icons.
+
+---
+
+## По-русски
+
+**H-WoW 0.11.0** — предварительная версия для настольных Firefox и Chrome. Поддерживает LastHavens WotLK и ShadoPan MoP. Доступны ускорение бега и полёта 1,25–10×, полёт, телепорт по XYZ в пределах текущей карты, автоматическое определение персонажа и переподключение после транспорта и порталов.
+
+**Установка Firefox:** скачайте `H-WoW-Firefox-0.11.0.zip`, откройте `about:debugging#/runtime/this-firefox`, нажмите **Загрузить временное дополнение…** и выберите ZIP либо `manifest.json` из распакованной папки. После перезапуска Firefox загрузите дополнение снова.
+
+**Установка Chrome:** скачайте и распакуйте `H-WoW-Chrome-0.11.0.zip`, откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с `manifest.json`. После замены файлов нажмите кнопку обновления на карточке расширения.
+
+Войдите персонажем в мир, остановитесь без временных ускорений и откройте H-WoW через меню расширений. На сборках LastHavens `ad50558279` и ShadoPan `ff0e47602830` персонаж определяется автоматически. Ускорение и полёт включаются отдельными кнопками. После клика мышью по кнопкам действий фокус возвращается игре, чтобы продолжали работать клавиши и вставка из буфера. В полях панели сохраняется обычное редактирование текста.
+
+Язык **RU/EN** переключается в заголовке и запоминается. В каталоге **68 точек: 58 для WotLK и 57 для MoP**. Точки отфильтрованы по дополнению и текущей карте, названия ищутся на русском и английском. После смены карты список обновляется автоматически. Раскройте **Телепорт по XYZ**, найдите точку, нажмите **Подставить координаты**, затем **Телепорт**. Переход между континентами выполняется обычным транспортом. Если готовых точек на карте нет, остаётся ручной ввод XYZ.
+
+После корабля, дирижабля или портала панель дожидается загрузки мира и заново определяет персонажа. Проверка выполняется раз в секунду. Множитель скорости сохраняется; ускорение и полёт после перехода включаются кнопками.
+
+На старых и неизвестных сборках используйте `/dump UnitGUID("player")`, вставьте результат в панель, нажмите **Подключиться**, затем **Найти персонажа**. GUID хранится отдельно для каждого сайта. Автофильтр карты доступен на сборках с автоматическим определением персонажа.
+
+За основу расширенного каталога взят [список обычного H-WoW](https://github.com/kolyanok/h-wow-macos/blob/main/resources/TeleportLocations.json). Оставлены места WotLK/MoP, для изменённых городов используются отдельные варианты. Координаты сопоставлены с историческими базами; каждая точка отдельно в живой игре не проверялась.
