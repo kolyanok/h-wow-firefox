@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.13.1
+
+- Fixed Firefox custom-catalog loading that could fail with `Permission denied to access property "then"`.
+- Native catalog locks now remain held until asynchronous storage operations finish. Storage results and errors are kept in the extension's isolated context.
+- Switching browser tabs now preserves active speed and flight, as do hiding and minimizing the panel. Leaving or navigating away from the game page retains cleanup; background timers remain subject to browser throttling.
+- The saved catalog schema and browser permissions are unchanged.
+
+По-русски:
+
+- Исправлена загрузка своих точек в Firefox, которая могла завершаться ошибкой `Permission denied to access property "then"`.
+- Нативная блокировка каталога сохраняется до завершения асинхронной операции с хранилищем. Результаты и ошибки хранилища остаются в изолированном контексте расширения.
+- Переключение вкладок теперь сохраняет ускорение и полёт, как скрытие и сворачивание панели. Уход с игровой страницы или переход по другому адресу сохраняет выключение режимов. Фоновые таймеры по-прежнему зависят от браузера.
+- Формат сохранённого каталога и разрешения браузера не изменились.
+
 ## 0.13.0
 
 - Added persistent custom teleport locations, with separate catalogs for LastHavens and ShadoPan in the browser's extension storage.

@@ -1,4 +1,4 @@
-H-WoW for Firefox and Chrome 0.13.0
+H-WoW for Firefox and Chrome 0.13.1
 Experimental prerelease / Предварительный релиз
 
 ENGLISH
@@ -9,8 +9,8 @@ https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
 INSTALLATION
 
-Firefox 109+: download H-WoW-Firefox-0.13.0.zip from
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.0
+Firefox 109+: download H-WoW-Firefox-0.13.1.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.1
 Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
 and select the ZIP or manifest.json from the extracted folder. Repeat after
 restarting Firefox. A normal permanent Firefox installation requires Mozilla
@@ -23,13 +23,13 @@ Reuse the same Firefox profile. Temporary removal at exit can otherwise erase
 storage. H-WoW already includes a stable add-on ID. Mozilla guidance:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: download and extract H-WoW-Chrome-0.13.0.zip. Open
+Chrome 102+: download and extract H-WoW-Chrome-0.13.1.zip. Open
 chrome://extensions, enable Developer mode, click Load unpacked and select
 the extracted folder containing manifest.json. Click Reload on its extension
 card after replacing files during an update.
 
 Before updating, land and disable speed and flight using their buttons, or
-Disable all when available. Hiding or closing the panel in 0.13.0 keeps modes
+Disable all when available. Hiding or closing the panel in 0.13.1 keeps modes
 running. Refresh the extension and game tab after replacing the files.
 
 CONNECTION AND CONTROLS
@@ -49,7 +49,8 @@ verified PE global addresses remain stable across these compiler rebuilds.
 Automatic discovery for both clients accepts a valid loader build identifier
 and fresh structure checks rather than a list of allowed hashes. A changed
 memory layout or object structure still requires adaptation. The panel checks
-for a character once per second. Speed and flight use their own buttons.
+for a character about once per second while the game tab is active; background
+checks may run less often. Speed and flight use their own buttons.
 
 PANEL CONTROLS
 
@@ -61,9 +62,10 @@ session. A healthy connection does not trigger another character search.
 Disable all turns off speed and flight without disconnecting the character.
 
 Character recovery continues while the interface is minimized or hidden.
-Switching away from the game tab or leaving the page still attempts to turn
-off speed and flight. To stop modes while staying in the game, use Disable all
-or the individual disable buttons.
+Switching browser tabs keeps speed and flight enabled. Browsers may throttle
+background timers, so recovery checks can run less often. Leaving or navigating
+away from the game page still attempts to turn off modes. To stop modes while
+staying in the game, use Disable all or the individual disable buttons.
 
 Speed: select 1.25–10x and click Enable. Disable restores the original running
 and flying speeds. Disable before changing the multiplier.
@@ -157,10 +159,11 @@ memory. Before game functions write values, they check the current GUID,
 descriptor references, speed anchors, position copies, facing and flags.
 Memory/object replacement invalidates the previous binding.
 
-Hiding the panel preserves its session and active modes. Hiding the game tab
-or leaving the page attempts to disable speed and flight. If restoration
-cannot be confirmed after losing access to the object, reload the game tab.
-If flight is still active, stop and retry Disable flight.
+Hiding or minimizing the panel and switching browser tabs preserve the session
+and active modes. Leaving or navigating away from the game page attempts to
+disable speed and flight. If restoration cannot be confirmed after losing
+access to the object, reload the game tab. If flight is still active, stop
+and retry Disable flight.
 
 The catalog is based on the native H-WoW list and historical database sources:
 https://github.com/kolyanok/h-wow-macos/blob/main/resources/TeleportLocations.json
@@ -185,15 +188,15 @@ DEVELOPMENT
 
 Run node --test tests/*.test.cjs with Node on PATH.
 Build both packages using Python 3.9+:
-python3 scripts/package.py --output ../release-0.13.0
+python3 scripts/package.py --output ../release-0.13.1
 The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
 
 РУССКИЙ
 
 УСТАНОВКА
 
-Firefox 109+: скачай H-WoW-Firefox-0.13.0.zip из релиза
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.0
+Firefox 109+: скачай H-WoW-Firefox-0.13.1.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.1
 Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
 дополнение» и выбери ZIP либо manifest.json из распакованной папки.
 После перезапуска Firefox загрузи дополнение снова.
@@ -205,13 +208,13 @@ extensions.webextensions.keepUuidOnUninstall
 иначе может стереть данные. Постоянный ID дополнения уже указан. Mozilla:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.0.zip. Открой
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.1.zip. Открой
 chrome://extensions, включи «Режим разработчика», нажми «Загрузить
 распакованное расширение» и выбери папку с manifest.json.
 После замены файлов нажми обновление на карточке расширения.
 
 Перед обновлением приземлись и выключи скорость и полёт отдельными кнопками
-либо кнопкой «Выключить всё», если она доступна. В версии 0.13.0 скрытие
+либо кнопкой «Выключить всё», если она доступна. В версии 0.13.1 скрытие
 и закрытие панели сохраняют работу режимов. После замены файлов обнови
 расширение и игровую вкладку.
 
@@ -232,8 +235,9 @@ ShadoPan использует проверяемую цепочку ActivePlayer
 сохранились между этими пересборками компилятора. Автопоиск обоих клиентов
 принимает корректный идентификатор сборки и заново проверяет структуру
 вместо ограничения списком хешей. Изменение расположения памяти или полей
-объекта по-прежнему требует адаптации. Панель проверяет подключение раз
-в секунду и дожидается загрузки мира после транспорта или портала.
+объекта по-прежнему требует адаптации. В активной игровой вкладке панель
+проверяет подключение примерно раз в секунду; в фоне проверки могут идти
+реже. После транспорта или портала панель дожидается загрузки мира.
 Множитель сохраняется; игровые функции включаются кнопками.
 
 Оба клиента обычно находят GUID автоматически. Если автопоиск недоступен,
@@ -263,9 +267,11 @@ LastHavens читает GUID текущего персонажа из игры. 
 «Выключить всё» отключает скорость и полёт без отключения персонажа.
 
 Проверка персонажа и восстановление подключения продолжаются при скрытой
-или свёрнутой панели. Скрытие самой игровой вкладки или уход со страницы
-по-прежнему пытаются выключить режимы. Внутри игры выключай их отдельными
-кнопками либо кнопкой «Выключить всё».
+или свёрнутой панели. Переключение вкладок сохраняет ускорение и полёт.
+Браузер может замедлять фоновые таймеры, поэтому проверки могут идти реже.
+Уход с игровой страницы или переход по другому адресу по-прежнему пытается
+выключить режимы. Внутри игры выключай их отдельными кнопками либо кнопкой
+«Выключить всё».
 
 Скорость: выбери множитель 1,25–10x и нажми «Включить». «Выключить»
 восстанавливает исходную скорость бега и полёта. Перед сменой множителя
@@ -327,10 +333,11 @@ ShadoPan отдельные каталоги. Фильтры текущей ка
 варианты для разных дополнений. Источники записаны в locations.js.
 Каждая точка отдельно в живой игре не проверялась.
 
-Скрытие панели сохраняет подключение и активные режимы. Скрытие игровой
-вкладки или уход со страницы пытаются выключить скорость и полёт.
-Если полёт ещё активен, остановись и повтори выключение. Если восстановление
-не подтверждено после потери доступа к объекту, перезагрузи вкладку игры.
+Скрытие и сворачивание панели, а также переключение вкладок сохраняют
+подключение и активные режимы. Уход с игровой страницы или переход по другому
+адресу пытается выключить скорость и полёт. Если полёт ещё активен, остановись
+и повтори выключение. Если восстановление не подтверждено после потери
+доступа к объекту, перезагрузи вкладку игры.
 
 Разрешения прежние: activeTab, scripting и storage. Сохраняются язык,
 проверенный GUID, свои точки и скрытые стандартные точки отдельно для

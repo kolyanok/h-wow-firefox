@@ -143,20 +143,71 @@ test('hiding a panel with a pending read-only probe does not cancel the probe or
   assert.equal(fixture.state.probeCancels, 1);
 });
 
-test('a background tab still stops both modes while panel minimization alone does not', async () => {
+for (const site of ['shadopan', 'lasthavens']) {
+  test(`${site}: switching tabs and returning preserves active modes and the existing binding`, async () => {
+    const fixture = await loadPanel(site);
+    await activateBoth(fixture);
+    const before = identity(fixture);
+    const starts = fixture.state.speedStarts, enables = fixture.state.flightEnables;
+    fixture.root.querySelector('.minimize').emit('click');
+    fixture.document.hidden = true;
+    fixture.document.emit('visibilitychange');
+    await fixture.settle();
+    await fixture.tick();
+    assertSameBinding(fixture, before);
+    assert.equal(fixture.state.trial.active, true);
+    assert.equal(fixture.state.flight.active, true);
+    assert.equal(fixture.state.speedStops, before.speedStops);
+    assert.equal(fixture.state.flightDisables, before.flightDisables);
+    fixture.document.hidden = false;
+    fixture.document.emit('visibilitychange');
+    await fixture.settle();
+    assertSameBinding(fixture, before);
+    assert.equal(fixture.state.trial.active, true);
+    assert.equal(fixture.state.flight.active, true);
+    assert.equal(fixture.state.speedStarts, starts, 'returning must not reapply speed');
+    assert.equal(fixture.state.flightEnables, enables, 'returning must not reapply flight');
+    assert.equal(fixture.state.speedStops, before.speedStops);
+    assert.equal(fixture.state.flightDisables, before.flightDisables);
+    assert.equal(fixture.root.querySelector('.panel').hidden, true);
+    assert.equal(fixture.root.querySelector('.mini').hidden, false);
+  });
+
+  test(`${site}: returning from a background tab still recovers a genuinely changed world`, async () => {
+    const fixture = await loadPanel(site);
+    await activateBoth(fixture);
+    const before = identity(fixture);
+    fixture.document.hidden = true;
+    fixture.document.emit('visibilitychange');
+    await fixture.settle();
+    fixture.state.map = site === 'shadopan' ? 870 : 571;
+    await fixture.tick();
+    assert.equal(fixture.state.discovers, before.discovers, 'background recovery remains deferred');
+    fixture.document.hidden = false;
+    fixture.document.emit('visibilitychange');
+    await fixture.settle();
+    assert.equal(fixture.state.discovers, before.discovers + 1);
+    assert.equal(fixture.state.session.report.localPlayer.map, fixture.state.map);
+    assert.equal(before.trial.active, false, 'real world changes still retire the old controller');
+    assert.equal(before.flight.active, false);
+    assert.notEqual(fixture.state.trial, before.trial);
+    assert.notEqual(fixture.state.flight, before.flight);
+    assert.equal(fixture.state.trial.active, false, 'new world does not automatically reapply speed');
+    assert.equal(fixture.state.flight.active, false);
+  });
+}
+
+test('backgrounding still cancels a pending read-only movement probe without discarding the session', async () => {
   const fixture = await loadPanel();
-  await activateBoth(fixture);
-  fixture.root.querySelector('.minimize').emit('click');
+  fixture.button('Проверить движение').emit('click');
   await fixture.settle();
-  assert.equal(fixture.state.trial.active, true);
-  assert.equal(fixture.state.flight.active, true);
+  const before = identity(fixture);
   fixture.document.hidden = true;
   fixture.document.emit('visibilitychange');
   await fixture.settle();
-  assert.equal(fixture.state.trial.active, false);
-  assert.equal(fixture.state.flight.active, false);
-  assert.equal(fixture.root.querySelector('.panel').hidden, true);
-  assert.equal(fixture.root.querySelector('.mini').hidden, false);
+  assert.equal(fixture.state.probe.active, false);
+  assert.equal(fixture.state.probeCancels, 1);
+  assertSameBinding(fixture, before);
 });
 
 test('an unconfirmed stop-all flight restoration retains the controller and retry buttons', async () => {
@@ -246,10 +297,15 @@ test('manual GUID binding survives hide/reopen and validates the established GUI
   assert.equal(fixture.state.flight.active, true);
 });
 
-test('page exit still stops controllers and cancels the session', async () => {
+test('page exit still stops controllers and cancels the session even from a background tab', async () => {
   const fixture = await loadPanel();
   await activateBoth(fixture);
   const before = identity(fixture);
+  fixture.document.hidden = true;
+  fixture.document.emit('visibilitychange');
+  await fixture.settle();
+  assert.equal(before.trial.active, true);
+  assert.equal(before.flight.active, true);
   await fixture.pagehide();
   assert.equal(before.trial.active, false);
   assert.equal(before.flight.active, false);

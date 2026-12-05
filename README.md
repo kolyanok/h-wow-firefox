@@ -1,6 +1,6 @@
 # H-WoW for Firefox and Chrome
 
-**0.13.0 · experimental prerelease.** English and Russian interface for the LastHavens and ShadoPan browser clients.
+**0.13.1 · experimental prerelease.** English and Russian interface for the LastHavens and ShadoPan browser clients.
 
 | Game | WoW version | Automatic character detection |
 | --- | --- | --- |
@@ -13,23 +13,23 @@ Both clients use a valid loader build identifier and fresh character-structure c
 
 ## Install
 
-Download the matching archive from [Releases](https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.0).
+Download the matching archive from [Releases](https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.1).
 
 **Firefox 109+**
 
-1. Download `H-WoW-Firefox-0.13.0.zip`.
+1. Download `H-WoW-Firefox-0.13.1.zip`.
 2. Open `about:debugging#/runtime/this-firefox` and select **Load Temporary Add-on…**.
 3. Select the ZIP, or extract it and select `manifest.json`. Load it again after restarting Firefox.
 4. Before saving points, set `extensions.webextensions.keepStorageOnUninstall` and `extensions.webextensions.keepUuidOnUninstall` to `true` in `about:config`. Reuse the same Firefox profile. Temporary removal at exit can otherwise erase storage. H-WoW already includes a stable add-on ID. [Mozilla guidance](https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/).
 
 **Chrome 102+**
 
-1. Download and extract `H-WoW-Chrome-0.13.0.zip`.
+1. Download and extract `H-WoW-Chrome-0.13.1.zip`.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Select **Load unpacked**, then choose the extracted folder containing `manifest.json`.
 4. Pin H-WoW if desired. Use **Reload** on the extension card after replacing its files.
 
-Before updating, land and disable speed and flight with their buttons, or use **Disable all** when available. In 0.13.0, hiding the panel keeps modes running. Refresh the extension and game tab after replacing the files.
+Before updating, land and disable speed and flight with their buttons, or use **Disable all** when available. In 0.13.1, hiding the panel keeps modes running. Refresh the extension and game tab after replacing the files.
 
 ## Use
 
@@ -37,7 +37,7 @@ Log into the game world, stand still without temporary speed effects, and click 
 
 The compact panel is 300 pixels wide on desktop. Click **−** to minimize it to a small H-WoW button, or **×** to hide the interface completely. Speed, flight and the character connection stay active. Click the small H-WoW button or the browser's extension icon to reopen the same session; a healthy connection does not run another character search. **Disable all** turns off speed and flight while retaining the connection.
 
-Hiding the game tab or leaving the page still attempts to turn off speed and flight. Hiding the panel inside the visible game tab keeps them running.
+Switching browser tabs and hiding or minimizing the panel keep speed and flight enabled. Leaving or navigating away from the game page still attempts to turn off the modes. Browsers may throttle background timers.
 
 Choose **EN** or **RU** in the header. The initial language follows the browser; the selected language is saved. Under **Teleport to XYZ**, search for a destination, select it and click **Use coordinates**, then **Teleport**. The catalog's map is detected automatically. Travel between continents using the game's regular transport.
 
@@ -45,7 +45,7 @@ Open **Custom locations** inside **Teleport to XYZ** to save your own destinatio
 
 **Delete location** removes a custom point or hides a built-in destination. **Undo deletion** restores the last removal during the current panel session. **Restore built-ins** unhides the standard destinations and keeps your custom points. Loading errors do not reset the saved catalog; use **Retry loading** to read it again. Saving and deleting locations affect the catalog; teleporting uses its separate button.
 
-With automatic detection, the panel checks the current character once per second, including while its interface is minimized or hidden. After a boat, zeppelin or portal transition, it waits for the world to load and reconnects. The selected multiplier is preserved. Re-enable speed and flight using their buttons after a transition.
+With automatic detection, the panel checks the current character about once per second while the game tab is active, including while its interface is minimized or hidden. Background checks may run less often because the browser controls timer scheduling. After a boat, zeppelin or portal transition, it waits for the world to load and reconnects. The selected multiplier is preserved. Re-enable speed and flight using their buttons after a transition.
 
 Both supported clients read the current GUID from the game. If the world or LastHavens thread metadata is not ready, wait for it to load. Manual GUID entry remains a diagnostic fallback when automatic detection is unavailable, such as when a loader build identifier cannot be detected: run `/dump UnitGUID("player")`, paste the result, click **Connect**, then **Find character**. It does not bypass the fresh structure checks. Automatic map filtering requires automatic character detection; changed layouts require adaptation.
 
@@ -58,7 +58,7 @@ Firefox gameplay support was checked in previous releases on both clients. See t
 Run `node --test tests/*.test.cjs` with Node on your PATH. Build both browser packages with Python 3.9+:
 
 ```sh
-python3 scripts/package.py --output ../release-0.13.0
+python3 scripts/package.py --output ../release-0.13.1
 ```
 
 The script creates browser-specific ZIPs, unpacked folders and `SHA256SUMS.txt` outside the source repository. Chrome receives its own manifest and PNG icons.
@@ -67,15 +67,15 @@ The script creates browser-specific ZIPs, unpacked folders and `SHA256SUMS.txt` 
 
 ## По-русски
 
-**H-WoW 0.13.0** — предварительная версия для настольных Firefox и Chrome. Поддерживает LastHavens WotLK и ShadoPan MoP. Доступны ускорение бега и полёта 1,25–10×, полёт, телепорт по XYZ в пределах текущей карты, автоматическое определение персонажа и переподключение после транспорта и порталов.
+**H-WoW 0.13.1** — предварительная версия для настольных Firefox и Chrome. Поддерживает LastHavens WotLK и ShadoPan MoP. Доступны ускорение бега и полёта 1,25–10×, полёт, телепорт по XYZ в пределах текущей карты, автоматическое определение персонажа и переподключение после транспорта и порталов.
 
-**Установка Firefox:** скачайте `H-WoW-Firefox-0.13.0.zip`, откройте `about:debugging#/runtime/this-firefox`, нажмите **Загрузить временное дополнение…** и выберите ZIP либо `manifest.json` из распакованной папки. После перезапуска Firefox загрузите дополнение снова.
+**Установка Firefox:** скачайте `H-WoW-Firefox-0.13.1.zip`, откройте `about:debugging#/runtime/this-firefox`, нажмите **Загрузить временное дополнение…** и выберите ZIP либо `manifest.json` из распакованной папки. После перезапуска Firefox загрузите дополнение снова.
 
 Перед сохранением точек установите в `about:config` значения `extensions.webextensions.keepStorageOnUninstall` и `extensions.webextensions.keepUuidOnUninstall` в `true`. Используйте тот же профиль Firefox. Удаление временного дополнения при выходе иначе может стереть данные. Постоянный ID дополнения уже указан. [Инструкция Mozilla](https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/).
 
-**Установка Chrome:** скачайте и распакуйте `H-WoW-Chrome-0.13.0.zip`, откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с `manifest.json`. После замены файлов нажмите кнопку обновления на карточке расширения.
+**Установка Chrome:** скачайте и распакуйте `H-WoW-Chrome-0.13.1.zip`, откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с `manifest.json`. После замены файлов нажмите кнопку обновления на карточке расширения.
 
-Перед обновлением приземлитесь и выключите скорость и полёт отдельными кнопками либо кнопкой **Выключить всё**, если она доступна. В версии 0.13.0 скрытие панели сохраняет работу режимов. После замены файлов обновите расширение и игровую вкладку.
+Перед обновлением приземлитесь и выключите скорость и полёт отдельными кнопками либо кнопкой **Выключить всё**, если она доступна. В версии 0.13.1 скрытие панели сохраняет работу режимов. После замены файлов обновите расширение и игровую вкладку.
 
 Войдите персонажем в мир, остановитесь без временных ускорений и откройте H-WoW через меню расширений. LastHavens определяет персонажа по метаданным текущего загрузчика и проверяет структуру WotLK; структура сверена для `ad50558279` и `4deecfe216`. ShadoPan использует проверяемую цепочку ActivePlayer; структура сверена для `ff0e47602830` и `5352a13c4145`. Ускорение и полёт включаются отдельными кнопками. После клика мышью по кнопкам действий фокус возвращается игре, чтобы продолжали работать клавиши и вставка из буфера. В полях панели сохраняется обычное редактирование текста.
 
@@ -83,7 +83,7 @@ The script creates browser-specific ZIPs, unpacked folders and `SHA256SUMS.txt` 
 
 Панель стала компактнее: её ширина на настольном экране — 300 пикселей. Кнопка **−** сворачивает её в маленькую кнопку H-WoW, а **×** полностью скрывает интерфейс. Ускорение, полёт и подключение к персонажу продолжают работать. Откройте ту же сессию маленькой кнопкой H-WoW или значком расширения: исправное подключение не запускает повторный поиск. **Выключить всё** отключает скорость и полёт, сохраняя подключение.
 
-Скрытие игровой вкладки или уход со страницы по-прежнему пытаются выключить режимы. Скрытие панели внутри открытой игровой вкладки оставляет их работающими.
+Переключение вкладок браузера, скрытие и сворачивание панели сохраняют ускорение и полёт. Уход с игровой страницы или переход по другому адресу по-прежнему пытается выключить режимы. Браузер может замедлять фоновые таймеры.
 
 Язык **RU/EN** переключается в заголовке и запоминается. В каталоге **68 точек: 58 для WotLK и 57 для MoP**. Точки отфильтрованы по дополнению и текущей карте, названия ищутся на русском и английском. После смены карты список обновляется автоматически. Раскройте **Телепорт по XYZ**, найдите точку, нажмите **Подставить координаты**, затем **Телепорт**. Переход между континентами выполняется обычным транспортом. Если готовых точек на карте нет, остаётся ручной ввод XYZ.
 
@@ -91,7 +91,7 @@ The script creates browser-specific ZIPs, unpacked folders and `SHA256SUMS.txt` 
 
 **Удалить точку** удаляет свою точку или скрывает стандартную. **Вернуть удалённую** отменяет последнее удаление в текущей сессии панели. **Вернуть стандартные** возвращает скрытые стандартные точки, сохраняя свои. Ошибка загрузки не сбрасывает сохранённый каталог: нажмите **Повторить загрузку**. Сохранение и удаление меняют каталог; телепорт запускается отдельной кнопкой.
 
-После корабля, дирижабля или портала панель дожидается загрузки мира и заново определяет персонажа. Проверка выполняется раз в секунду, в том числе при свёрнутой или скрытой панели. Множитель скорости сохраняется; ускорение и полёт после перехода включаются кнопками.
+После корабля, дирижабля или портала панель дожидается загрузки мира и заново определяет персонажа. В активной игровой вкладке проверка выполняется примерно раз в секунду, в том числе при свёрнутой или скрытой панели. В фоне браузер может запускать проверки реже. Множитель скорости сохраняется; ускорение и полёт после перехода включаются кнопками.
 
 Оба клиента читают GUID текущего персонажа из игры. Если мир или метаданные потоков LastHavens ещё не готовы, дождитесь загрузки. Ручной GUID остаётся диагностическим запасным вариантом, когда автопоиск недоступен, например не определён идентификатор сборки загрузчика: выполните `/dump UnitGUID("player")`, вставьте результат, нажмите **Подключиться**, затем **Найти персонажа**. Это не отменяет проверку структуры. Автофильтр карты требует автоматического определения персонажа; изменённая структура требует адаптации расширения.
 

@@ -58,7 +58,7 @@
   minimize.setAttribute('aria-label', 'Свернуть панель'); minimize.title = 'Свернуть панель';
   const close = el('button', '×', header, 'window-control close');
   close.setAttribute('aria-label', 'Скрыть панель'); close.title = 'Скрыть панель';
-  el('div', `${site.title} / 0.13.0`, panel, 'tag');
+  el('div', `${site.title} / 0.13.1`, panel, 'tag');
   const buildStatus = el('p', 'Сборка клиента: определяю…', panel, 'hint');
   const compatibilityStatus = el('p', 'Автопроверка совместимости — после поиска персонажа.', panel, 'hint');
   const status = el('p', 'Проверь доступ к памяти открытого клиента.', panel); status.id = 'status'; status.setAttribute('role', 'status');
@@ -785,9 +785,9 @@
   }
   const recoveryTimer = automaticGuid ? setInterval(recoverPlayer, 1000) : null;
   document.addEventListener('visibilitychange', () => {
+    // Backgrounding a tab keeps active modes and their own ownership monitors.
     if (document.hidden && motionProbe?.active) motionProbe.cancel();
-    if (document.hidden && trial?.active) void trial.stop();
-    if (document.hidden) disableFlight();
+    if (!document.hidden) recoverPlayer();
   });
   window.addEventListener('pagehide', () => {
     if (recoveryTimer !== null) clearInterval(recoveryTimer);
