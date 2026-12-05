@@ -23,6 +23,10 @@
 Браузер не предоставил доступ к буферу WebAssembly. Нужна адаптация подключения.	The browser did not provide access to the WebAssembly buffer. The connection needs to be adapted.
 Тип памяти клиента не подтверждён.	The client memory type has not been confirmed.
 Скрыть панель	Hide panel
+Свернуть панель	Minimize panel
+Развернуть панель	Expand panel
+Выключить всё	Disable all
+Скрытие панели не выключает функции.	Hiding the panel keeps features running.
 Сборка клиента: определяю…	Client build: detecting…
 Автопроверка совместимости — после поиска персонажа.	Compatibility is checked automatically after finding your character.
 Проверь доступ к памяти открытого клиента.	Check access to the running client's memory.

@@ -24,6 +24,10 @@ test('uses the browser language and exposes the saved language preference key', 
 test('translates UI, nested errors and interpolated status without modifying unknown data', () => {
   const { api } = load();
   assert.equal(api.t('Включить полёт'), 'Enable flight');
+  assert.equal(api.t('Свернуть панель'), 'Minimize panel');
+  assert.equal(api.t('Развернуть панель'), 'Expand panel');
+  assert.equal(api.t('Выключить всё'), 'Disable all');
+  assert.equal(api.t('Скрытие панели не выключает функции.'), 'Hiding the panel keeps features running.');
   assert.equal(api.translate('  Подключиться\n'), '  Connect\n');
   assert.equal(api.t('Полёт не подтверждён: Память игры изменилась. Старый адрес не используется.'),
     'Flight unconfirmed: Game memory changed. The old address will not be used.');

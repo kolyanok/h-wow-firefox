@@ -1,4 +1,4 @@
-H-WoW for Firefox and Chrome 0.11.0
+H-WoW for Firefox and Chrome 0.12.0
 Experimental prerelease / Предварительный релиз
 
 ENGLISH
@@ -9,20 +9,21 @@ https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
 INSTALLATION
 
-Firefox 109+: download H-WoW-Firefox-0.11.0.zip from
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.11.0
+Firefox 109+: download H-WoW-Firefox-0.12.0.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.12.0
 Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
 and select the ZIP or manifest.json from the extracted folder. Repeat after
 restarting Firefox. A normal permanent Firefox installation requires Mozilla
 signing; this release is distributed for temporary loading.
 
-Chrome 102+: download and extract H-WoW-Chrome-0.11.0.zip. Open
+Chrome 102+: download and extract H-WoW-Chrome-0.12.0.zip. Open
 chrome://extensions, enable Developer mode, click Load unpacked and select
 the extracted folder containing manifest.json. Click Reload on its extension
 card after replacing files during an update.
 
-Before updating, land, disable speed and flight, and close the panel.
-Reload the game tab if it still contains a panel from an older version.
+Before updating, land and disable speed and flight using their buttons, or
+Disable all when available. Hiding or closing the panel in 0.12.0 keeps modes
+running. Refresh the extension and game tab after replacing the files.
 
 CONNECTION AND CONTROLS
 
@@ -31,6 +32,20 @@ H-WoW in the extensions menu. Automatic character detection is available on
 LastHavens ad50558279 and ShadoPan ff0e47602830. If the world is still loading,
 wait for it to finish. The panel checks for a character once per second.
 Speed and flight are enabled with their own buttons.
+
+PANEL CONTROLS
+
+The desktop panel is 300 pixels wide. The minus button minimizes it to a small
+H-WoW button. The cross button hides the interface completely. Both preserve
+speed, flight, the current character connection and in-progress operations.
+Use the small H-WoW button or the browser's extension icon to reopen the same
+session. A healthy connection does not trigger another character search.
+Disable all turns off speed and flight without disconnecting the character.
+
+Character recovery continues while the interface is minimized or hidden.
+Switching away from the game tab or leaving the page still attempts to turn
+off speed and flight. To stop modes while staying in the game, use Disable all
+or the individual disable buttons.
 
 Speed: select 1.25–10x and click Enable. Disable restores the original running
 and flying speeds. Disable before changing the multiplier.
@@ -86,9 +101,10 @@ memory. Before game functions write values, they check the current GUID,
 descriptor references, speed anchors, position copies, facing and flags.
 Memory/object replacement invalidates the previous binding.
 
-Closing the panel or hiding the game tab attempts to disable speed and flight.
-If restoration cannot be confirmed after losing access to the object, reload
-the game tab. If flight is still active, stop and retry Disable flight.
+Hiding the panel preserves its session and active modes. Hiding the game tab
+or leaving the page attempts to disable speed and flight. If restoration
+cannot be confirmed after losing access to the object, reload the game tab.
+If flight is still active, stop and retry Disable flight.
 
 The catalog is based on the native H-WoW list and historical database sources:
 https://github.com/kolyanok/h-wow-macos/blob/main/resources/TeleportLocations.json
@@ -112,26 +128,28 @@ DEVELOPMENT
 
 Run node --test tests/*.test.cjs with Node on PATH.
 Build both packages using Python 3.9+:
-python3 scripts/package.py --output ../release-0.11.0
+python3 scripts/package.py --output ../release-0.12.0
 The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
 
 РУССКИЙ
 
 УСТАНОВКА
 
-Firefox 109+: скачай H-WoW-Firefox-0.11.0.zip из релиза
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.11.0
+Firefox 109+: скачай H-WoW-Firefox-0.12.0.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.12.0
 Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
 дополнение» и выбери ZIP либо manifest.json из распакованной папки.
 После перезапуска Firefox загрузи дополнение снова.
 
-Chrome 102+: скачай и распакуй H-WoW-Chrome-0.11.0.zip. Открой
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.12.0.zip. Открой
 chrome://extensions, включи «Режим разработчика», нажми «Загрузить
 распакованное расширение» и выбери папку с manifest.json.
 После замены файлов нажми обновление на карточке расширения.
 
-Перед обновлением приземлись, выключи скорость и полёт, закрой панель.
-Если в игре осталась старая панель, перезагрузи игровую вкладку.
+Перед обновлением приземлись и выключи скорость и полёт отдельными кнопками
+либо кнопкой «Выключить всё», если она доступна. В версии 0.12.0 скрытие
+и закрытие панели сохраняют работу режимов. После замены файлов обнови
+расширение и игровую вкладку.
 
 ПОДКЛЮЧЕНИЕ
 
@@ -150,6 +168,18 @@ https://play.shadopan.com/, остановись без временных ус�
 «Забыть ID» удаляет сохранённое значение.
 
 УПРАВЛЕНИЕ
+
+Панель на настольном экране имеет ширину 300 пикселей. Кнопка «−» сворачивает
+её в маленькую кнопку H-WoW, а «×» полностью скрывает интерфейс. Ускорение,
+полёт, подключение к персонажу и текущие операции продолжают работать.
+Открой ту же сессию маленькой кнопкой H-WoW или значком расширения.
+При исправном подключении повторный поиск персонажа не запускается.
+«Выключить всё» отключает скорость и полёт без отключения персонажа.
+
+Проверка персонажа и восстановление подключения продолжаются при скрытой
+или свёрнутой панели. Скрытие самой игровой вкладки или уход со страницы
+по-прежнему пытаются выключить режимы. Внутри игры выключай их отдельными
+кнопками либо кнопкой «Выключить всё».
 
 Скорость: выбери множитель 1,25–10x и нажми «Включить». «Выключить»
 восстанавливает исходную скорость бега и полёта. Перед сменой множителя
@@ -186,10 +216,10 @@ https://play.shadopan.com/, остановись без временных ус�
 варианты для разных дополнений. Источники записаны в locations.js.
 Каждая точка отдельно в живой игре не проверялась.
 
-Закрытие панели и скрытие игровой вкладки пытаются выключить скорость
-и полёт. Если полёт ещё активен, остановись и повтори выключение.
-Если восстановление не подтверждено после потери доступа к объекту,
-перезагрузи вкладку игры.
+Скрытие панели сохраняет подключение и активные режимы. Скрытие игровой
+вкладки или уход со страницы пытаются выключить скорость и полёт.
+Если полёт ещё активен, остановись и повтори выключение. Если восстановление
+не подтверждено после потери доступа к объекту, перезагрузи вкладку игры.
 
 Разрешения: activeTab, scripting и storage. Сохраняются язык и проверенный
 GUID отдельно для каждого сайта. Постоянного разрешения clipboardRead нет.

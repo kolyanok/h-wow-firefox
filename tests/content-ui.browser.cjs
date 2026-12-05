@@ -20,84 +20,7 @@ async function fixture(browser, url, savedLanguage = 'ru') {
   page.on('request', request => request.respond({ status: 200, contentType: 'text/html', body:
     '<!doctype html><html><head><meta name="nf-build" content="ff0e47602830"></head>' +
     '<body><canvas id="canvas" tabindex="0" style="width:700px;height:700px"></canvas></body></html>' }));
-  await page.evaluateOnNewDocument(language => {
-    Object.defineProperty(navigator, 'language', { get: () => 'ru-RU' });
-    const attach = Element.prototype.attachShadow;
-    Element.prototype.attachShadow = function (options) {
-      const root = attach.call(this, options);
-      if (this.id === 'hwow-firefox-panel') globalThis.testPanelRoot = root;
-      return root;
-    };
-    const values = { hwowLanguage: language };
-    const state = globalThis.testFixture = { map: 0, discovers: 0, values };
-    globalThis.HWoWPlatform = { browserName: 'Chrome', mainWorld: true, storage: { local: {
-      async get(keys) {
-        return Object.fromEntries((Array.isArray(keys) ? keys : [keys])
-          .filter(key => Object.hasOwn(values, key)).map(key => [key, values[key]]));
-      },
-      async set(input) { Object.assign(values, input); },
-      async remove(key) { delete values[key]; }
-    } } };
-    globalThis.HWoWLocalPlayer = { supports: () => true };
-    globalThis.HWoWMemory = { Session: class {
-      constructor() { this.generation = 0; state.session = this; }
-      cancel() { this.generation++; }
-      connect() {
-        this.cancel(); this.memory = {}; this.report = { complete: false };
-        return this.report;
-      }
-      view() {
-        if (!this.memory) throw new Error('Fixture is disconnected');
-        if (this.report?.localPlayer && this.report.localPlayer.map !== state.map)
-          throw new Error('Fixture map changed');
-        return this.memory;
-      }
-      discoverPlayer() {
-        state.discovers++;
-        this.report = { complete: true, guidProvided: true, truncated: false,
-          guid: '0x0000000000001234', localPlayer: { map: state.map },
-          speedCandidateCount: 1, speedCandidates: [], descriptorCandidates: [] };
-        return this.report;
-      }
-    } };
-    globalThis.HWoWProfileDiagnostics = { capture: session => { session.view(); return {}; } };
-    globalThis.HWoWCompatibility = { inspect: () => ({ compatible: true }) };
-    globalThis.HWoWTrial = { prepare() {
-      let complete, notify = () => {};
-      return { active: false,
-        start({ onStatus }) {
-          this.active = true; notify = onStatus;
-          notify({ stage: 'active' });
-          return new Promise(resolve => { complete = resolve; });
-        },
-        stop() {
-          this.active = false;
-          const result = { stage: 'restored' };
-          notify(result); complete?.(result); return result;
-        }
-      };
-    } };
-    globalThis.HWoWFlight = { prepare: () => ({ active: false,
-      enable({ onStatus }) {
-        this.active = true;
-        const result = { stage: 'active', message: 'Полёт включён.' };
-        onStatus(result); return result;
-      },
-      disable() { this.active = false; return { stage: 'disabled', message: 'Исходные флаги полёта восстановлены.' }; }
-    }) };
-    globalThis.HWoWTeleport = { prepare() {
-      let position = { x: 1, y: 2, z: 3 };
-      return { readPosition: () => ({ ...position }),
-        diagnosePosition: () => ({ current: { ...position }, cached: { ...position }, separation: 0 }),
-        moveTo(target) {
-          const before = position; position = { ...target };
-          return { stage: 'moved', before, after: { ...position } };
-        }
-      };
-    } };
-    globalThis.HWoWMotionProbe = {};
-    globalThis.HWoWGuidInput = { normalize: value => value };
-  }, savedLanguage);
+  await page.evaluateOnNewDocument(require('./fixtures/content-ui-setup.cjs'), savedLanguage);
   await page.goto(url);
   for (const name of ['sites.js', 'i18n.js', 'locations.js', 'panel-input.js', 'content.js'])
     await page.addScriptTag({ path: source(name) });
@@ -140,6 +63,90 @@ async function selectLanguage(page, language) {
   await select.dispose();
   await page.waitForFunction(value => HWoWI18n.language === value &&
     testFixture.values.hwowLanguage === value, {}, language);
+}
+
+async function clickPanel(page, selector) {
+  const control = await page.evaluateHandle(value => testPanelRoot.querySelector(value), selector);
+  await control.click();
+  await control.dispose();
+}
+
+async function clickText(page, text) {
+  const control = await page.evaluateHandle(value => [...testPanelRoot.querySelectorAll('button')]
+    .find(button => button.textContent === value), text);
+  await control.click();
+  await control.dispose();
+}
+
+async function lifecycle(page) {
+  return page.evaluate(() => ({
+    connects: testFixture.connects, discovers: testFixture.discovers,
+    generation: testFixture.session.generation, cancels: testFixture.cancels,
+    speed: testFixture.trial.active, flight: testFixture.flight.active,
+    speedStops: testFixture.speedStops, flightDisables: testFixture.flightDisables,
+    hidden: document.getElementById('hwow-firefox-panel').style.getPropertyValue('display') === 'none',
+    minimized: testPanelRoot.querySelector('.panel').hidden,
+    miniHidden: testPanelRoot.querySelector('.mini').hidden,
+    panelWidth: testPanelRoot.querySelector('.panel').getBoundingClientRect().width,
+    map: testFixture.session.report.localPlayer.map
+  }));
+}
+
+async function checkPresentationLifecycle(page) {
+  const connected = await lifecycle(page);
+  assert.ok(connected.panelWidth <= 320, 'expanded panel should fit the compact desktop width');
+  await clickText(page, 'Включить');
+  await clickText(page, 'Включить полёт');
+  const active = await lifecycle(page);
+  assert.equal(active.speed, true);
+  assert.equal(active.flight, true);
+  await clickPanel(page, '.minimize');
+  let current = await lifecycle(page);
+  assert.equal(current.minimized, true);
+  assert.equal(current.miniHidden, false);
+  assert.equal(current.speed, true);
+  assert.equal(current.flight, true);
+  assert.equal(current.discovers, active.discovers);
+  assert.equal(current.generation, active.generation);
+  assert.equal(current.speedStops, active.speedStops);
+  assert.equal(current.flightDisables, active.flightDisables);
+  await clickPanel(page, '.mini');
+  current = await lifecycle(page);
+  assert.equal(current.minimized, false);
+  assert.equal(current.miniHidden, true);
+  assert.equal(current.discovers, active.discovers);
+  await clickPanel(page, '.close');
+  current = await lifecycle(page);
+  assert.equal(current.hidden, true);
+  assert.equal(current.speed, true);
+  assert.equal(current.flight, true);
+  await page.evaluate(() => __hwowFirefoxPanel.show());
+  current = await lifecycle(page);
+  assert.equal(current.hidden, false);
+  assert.equal(current.speed, true);
+  assert.equal(current.flight, true);
+  assert.equal(current.discovers, active.discovers);
+  assert.equal(current.generation, active.generation);
+  await page.addScriptTag({ path: source('content.js') });
+  current = await lifecycle(page);
+  assert.equal(current.discovers, active.discovers, 'repeat extension clicks do not reconnect');
+  assert.equal(current.speed, true);
+  assert.equal(current.flight, true);
+  await clickPanel(page, '.stop-all');
+  await page.waitForFunction(() => !testFixture.trial.active && !testFixture.flight.active);
+  current = await lifecycle(page);
+  assert.equal(current.connects, active.connects);
+  assert.equal(current.discovers, active.discovers);
+  assert.equal(current.generation, active.generation);
+  await clickPanel(page, '.close');
+  await changeMap(page, 0);
+  current = await lifecycle(page);
+  assert.equal(current.hidden, true, 'hidden recovery must not reveal the panel');
+  assert.equal(current.map, 0);
+  assert.equal(current.discovers, active.discovers + 1);
+  await page.evaluate(() => __hwowFirefoxPanel.show());
+  current = await lifecycle(page);
+  assert.equal(current.discovers, active.discovers + 1, 'hidden recovery is retained when reopening');
 }
 
 async function main() {
@@ -228,6 +235,7 @@ async function main() {
     });
     assert.equal(pasted.value, 'fixture paste');
     assert.equal(pasted.focused, true);
+    await checkPresentationLifecycle(page);
     assert.deepEqual(mop.errors, []);
     await mop.context.close();
 
@@ -242,7 +250,7 @@ async function main() {
     assert.deepEqual((await ui(last.page)).ids, []);
     assert.deepEqual(last.errors, []);
     await last.context.close();
-    console.log('Content UI browser checks passed — maps, client families, RU/EN, preference and clipboard focus.');
+    console.log('Content UI browser checks passed — maps, families, RU/EN, clipboard, compact panel and persistent hide/restore.');
   } finally {
     await browser?.close();
     await fs.rm(profile, { recursive: true, force: true });

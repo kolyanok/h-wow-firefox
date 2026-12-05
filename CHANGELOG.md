@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.0
+
+- Reduced the desktop panel width to 300 pixels and tightened its layout.
+- Added a minimize button that leaves a small H-WoW restore button on screen. Closing the panel now hides its interface while speed, flight and the character connection keep running.
+- Reopening a healthy session preserves its controllers and avoids another character search.
+- Automatic character recovery and map filtering continue while the panel is minimized or hidden.
+- Added **Disable all** to turn off speed and flight without discarding the connection. Hiding the game tab and leaving the page retain their existing cleanup behavior.
+
+По-русски:
+
+- Ширина панели уменьшена до 300 пикселей, отступы и элементы стали компактнее.
+- Добавлено сворачивание в маленькую кнопку H-WoW. Закрытие панели теперь скрывает интерфейс, сохраняя ускорение, полёт и подключение к персонажу.
+- Повторное открытие исправной сессии сохраняет контроллеры и не запускает поиск персонажа заново.
+- Автоматическое восстановление персонажа и фильтр карты работают при свёрнутой и скрытой панели.
+- Добавлена кнопка **Выключить всё** для выключения скорости и полёта без сброса подключения. Скрытие игровой вкладки и уход со страницы сохраняют прежнее выключение режимов.
+
 ## 0.11.0
 
 - Added a Chrome Manifest V3 package with a service worker, PNG icons and access to the game memory in the page's MAIN world. Extension preferences use a limited isolated bridge. Firefox retains its isolated runtime.

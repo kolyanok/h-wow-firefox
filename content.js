@@ -12,22 +12,25 @@
   document.getElementById('hwow-firefox-panel')?.remove();
   const host = document.createElement('div');
   host.id = 'hwow-firefox-panel';
-  host.style.cssText = 'all:initial!important;position:fixed!important;top:20px!important;right:20px!important;z-index:2147483647!important;';
+  host.style.cssText = 'all:initial!important;position:fixed!important;top:12px!important;right:12px!important;z-index:2147483647!important;';
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
   style.textContent = `
     :host { color-scheme:dark; } * {box-sizing:border-box} [hidden]{display:none!important}
-    .panel{width:min(370px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:22px;border:1px solid #4d483b;border-radius:18px;background:#191a1e;color:#f6f3e9;box-shadow:0 18px 60px #0009;font:14px/1.45 system-ui,sans-serif}
-    header{display:flex;align-items:center;justify-content:space-between;gap:8px} h1{font-size:23px;letter-spacing:-.7px;margin:0} .gold{color:#f6be55}
-    .tag{font:600 10px/1.4 system-ui;letter-spacing:1px;color:#e1b25d;text-transform:uppercase;margin:7px 0 21px}
-    h2{font-size:15px;margin:0 0 7px} p{margin:8px 0;color:#c6c4be} .hint{font-size:12px;color:#979993}
-    .box{padding:14px;background:#25262b;border:1px solid #393a40;border-radius:12px;margin:12px 0}
-    button,input,textarea,select{font:inherit;color:inherit;border:1px solid #505157;border-radius:8px;background:#303137;padding:9px 11px} select{width:100%;margin-top:8px;min-width:0}
+    .panel{width:min(300px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 24px));overflow:auto;padding:12px;border:1px solid #4d483b;border-radius:12px;background:#191a1e;color:#f6f3e9;box-shadow:0 12px 40px #0009;font:12.5px/1.35 system-ui,sans-serif}
+    header{display:flex;align-items:center;gap:5px;position:sticky;top:0;background:#191a1e;z-index:1} h1{flex:1;font-size:18px;letter-spacing:-.5px;white-space:nowrap;margin:0} .gold{color:#f6be55}
+    .tag{font:600 9px/1.3 system-ui;letter-spacing:.7px;color:#e1b25d;text-transform:uppercase;margin:4px 0 9px}
+    h2{font-size:13px;margin:0 0 5px} p{margin:6px 0;color:#c6c4be} .hint{font-size:11px;color:#979993}
+    .box{padding:10px;background:#25262b;border:1px solid #393a40;border-radius:9px;margin:8px 0}
+    button,input,textarea,select{font:inherit;color:inherit;border:1px solid #505157;border-radius:6px;background:#303137;padding:7px 8px} select{width:100%;margin-top:6px;min-width:0}
     button{cursor:pointer} button:hover{background:#44454d} button:disabled{opacity:.45;cursor:default} button.primary{background:#deb054;border-color:#deb054;color:#201b12;font-weight:650} button.primary:hover{background:#f2c573}
-    button.close{padding:1px 7px;border:0;font-size:23px;background:none;color:#999} .row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1} input{width:100%;font:12px ui-monospace,monospace;margin-top:8px}
-    label{font-size:12px;color:#c6c4be} code{font:11px ui-monospace,monospace;user-select:all;display:block;padding:8px;background:#111217;border-radius:6px;overflow-wrap:anywhere}
-    #status{font-size:13px;white-space:pre-line} #status[data-error=true]{color:#ffb1a2} textarea{width:100%;height:130px;resize:vertical;font:10px/1.5 ui-monospace,monospace;margin-top:8px} details summary{cursor:pointer;color:#c6c4be;font-size:12px}
-    .multiplier{font-size:42px;font-weight:650;letter-spacing:-1.5px;line-height:1.2;margin:12px 0;color:#f6be55}.presets{gap:4px}.presets button{padding:6px 3px;font-size:11px}.presets button[aria-pressed=true]{color:#201b12;background:#deb054;border-color:#deb054} .language{width:auto;margin:0;padding:5px;font-size:12px} input[type=range]{accent-color:#deb054;padding:0;margin:10px 0 0}
+    button.window-control{width:23px;height:25px;padding:0;border:0;font-size:21px;background:none;color:#bbb} button.window-control:hover{background:#44454d} .row{display:flex;gap:6px;margin-top:7px}.row>*{flex:1} input{width:100%;font:11px ui-monospace,monospace;margin-top:6px}
+    label{font-size:11px;color:#c6c4be} code{font:10px ui-monospace,monospace;user-select:all;display:block;padding:6px;background:#111217;border-radius:5px;overflow-wrap:anywhere}
+    #status{font-size:12px;white-space:pre-line} #status[data-error=true]{color:#ffb1a2} textarea{width:100%;height:110px;resize:vertical;font:10px/1.4 ui-monospace,monospace;margin-top:6px} details summary{cursor:pointer;color:#c6c4be;font-size:11px}
+    .multiplier{font-size:28px;font-weight:650;letter-spacing:-1px;line-height:1.1;margin:7px 0;color:#f6be55}.presets{gap:3px}.presets button{padding:5px 2px;font-size:10px}.presets button[aria-pressed=true]{color:#201b12;background:#deb054;border-color:#deb054} .language{width:43px;margin:0;padding:4px 2px;font-size:11px} input[type=range]{accent-color:#deb054;padding:0;margin:7px 0 0}
+    .mode-actions{display:flex;align-items:center;gap:8px;margin-top:8px}.mode-actions .hint{margin:0}.stop-all{flex:none;font-size:11px}
+    .mini{font:600 12px/1.2 system-ui,sans-serif;padding:9px 11px;white-space:nowrap;color:#f6f3e9;border:1px solid #4d483b;border-radius:10px;background:#191a1e;box-shadow:0 6px 24px #0008}.mini[data-active=true]{color:#f6be55;border-color:#b88c3c}
+
   `;
   root.append(style);
   function el(tag, text, parent, cls) {
@@ -36,6 +39,10 @@
     if (cls) node.className = cls;
     (parent || root).append(node); return node;
   }
+  const mini = el('button', 'H-WoW', root, 'mini');
+  mini.hidden = true;
+  mini.setAttribute('aria-label', 'Развернуть панель');
+  mini.title = 'Развернуть панель';
   const panel = el('section', '', root, 'panel');
   panel.setAttribute('aria-label', `H-WoW ${browserName}`);
   const header = el('header', '', panel);
@@ -46,13 +53,17 @@
     const option = el('option', name, language); option.value = value;
   }
   language.value = HWoWI18n.language;
-  const close = el('button', '×', header, 'close'); close.setAttribute('aria-label', 'Скрыть панель');
-  el('div', `${site.title} / 0.11.0`, panel, 'tag');
+  const minimize = el('button', '−', header, 'window-control minimize');
+  minimize.setAttribute('aria-label', 'Свернуть панель'); minimize.title = 'Свернуть панель';
+  const close = el('button', '×', header, 'window-control close');
+  close.setAttribute('aria-label', 'Скрыть панель'); close.title = 'Скрыть панель';
+  el('div', `${site.title} / 0.12.0`, panel, 'tag');
   const buildStatus = el('p', 'Сборка клиента: определяю…', panel, 'hint');
   const compatibilityStatus = el('p', 'Автопроверка совместимости — после поиска персонажа.', panel, 'hint');
   const status = el('p', 'Проверь доступ к памяти открытого клиента.', panel); status.id = 'status'; status.setAttribute('role', 'status');
   const connection = el('details', '', panel, 'box'); connection.open = true;
   const connectionSummary = el('summary', 'Подключение к игре', connection);
+  connection.append(buildStatus, compatibilityStatus);
   const connect = el('button', 'Подключиться', connection, 'primary'); connect.style.marginTop = '12px';
   const box = el('div', '', connection); box.style.marginTop = '12px';
   el('h2', 'Персонаж', box);
@@ -139,9 +150,14 @@
   const details = el('details', '', panel);
   el('summary', 'Результат проверки', details);
   const report = el('textarea', '', details); report.readOnly = true; report.setAttribute('aria-label', 'Отчёт H-WoW');
-  el('p', 'Поиск и диагностика только читают память. Игровые функции запускаются отдельными кнопками.', panel, 'hint');
+  el('p', 'Поиск и диагностика только читают память. Игровые функции запускаются отдельными кнопками.', details, 'hint');
+  const modeActions = el('div', '', panel, 'mode-actions');
+  const stopAll = el('button', 'Выключить всё', modeActions, 'stop-all');
+  el('p', 'Скрытие панели не выключает функции.', modeActions, 'hint');
   let busy = false, connected = false, canCalibrate = false, hasFirst = false, clipboardBusy = false;
   let guidTouched = false;
+  let connectedGuid = null;
+  let modesStopping = false;
   let currentMap = null;
   let visibleLocations = [];
   let trial = null;
@@ -151,27 +167,34 @@
   }
   buildStatus.textContent = `Сборка клиента: ${clientBuild() || 'не определена'}`;
   const update = (message, error = false) => { status.textContent = message; status.dataset.error = String(error); };
+  function renderMini() {
+    const modes = [trial?.active ? multiplierText.textContent : '', flight?.active ? '✈' : ''].filter(Boolean);
+    mini.textContent = ['H-WoW', ...modes].join(' · ');
+    mini.dataset.active = String(Boolean(modes.length));
+  }
   const setBusy = state => {
     busy = state;
     const running = !!trial?.active;
     const probing = !!motionProbe?.active;
     const flying = !!flight?.active;
-    const locked = state || running || probing || flying || clipboardBusy;
+    const locked = state || running || probing || flying || clipboardBusy || modesStopping;
     connect.disabled = locked; scan.disabled = locked || !connected;
     stop.disabled = !state || probing; guid.disabled = locked || clipboardBusy; angle.disabled = locked;
     pasteGuid.disabled = locked || clipboardBusy; forgetGuid.disabled = locked || clipboardBusy;
     capture.disabled = locked || !canCalibrate; verify.disabled = locked || !canCalibrate || !hasFirst;
-    startTrial.disabled = state || running || probing || clipboardBusy || !trial; stopTrial.disabled = !running;
-    speedRange.disabled = state || running || probing || clipboardBusy;
-    for (const {button} of presetButtons) button.disabled = state || running || probing || clipboardBusy;
-    startFlight.disabled = state || probing || flying || clipboardBusy || !flight;
-    stopFlight.disabled = !flying;
+    startTrial.disabled = state || running || probing || clipboardBusy || modesStopping || !trial; stopTrial.disabled = !running || modesStopping;
+    speedRange.disabled = state || running || probing || clipboardBusy || modesStopping;
+    for (const {button} of presetButtons) button.disabled = state || running || probing || clipboardBusy || modesStopping;
+    startFlight.disabled = state || probing || flying || clipboardBusy || modesStopping || !flight;
+    stopFlight.disabled = !flying || modesStopping;
     probeStart.disabled = locked || !session.report?.profileSnapshot; probeStop.disabled = !probing;
     profileSnapshot.disabled = locked || !session.report?.complete || !session.report?.guidProvided;
-    readPosition.disabled = state || probing || clipboardBusy || !teleporter;
-    movePosition.disabled = state || probing || clipboardBusy || !teleporter;
-    for (const input of Object.values(coordinates)) input.disabled = state || probing || clipboardBusy || !teleporter;
-    fillLocation.disabled = state || probing || clipboardBusy || !teleporter || !locationList.value;
+    readPosition.disabled = state || probing || clipboardBusy || modesStopping || !teleporter;
+    movePosition.disabled = state || probing || clipboardBusy || modesStopping || !teleporter;
+    for (const input of Object.values(coordinates)) input.disabled = state || probing || clipboardBusy || modesStopping || !teleporter;
+    stopAll.disabled = state || clipboardBusy || modesStopping || (!running && !flying);
+    renderMini();
+    fillLocation.disabled = state || probing || clipboardBusy || modesStopping || !teleporter || !locationList.value;
   };
   const writeReport = value => {
     // Keep discovery data intact; the visible report omits unrelated entities.
@@ -314,7 +337,7 @@
     trialStatus.textContent = 'Сначала найди персонажа по GUID.';
     flightStatus.textContent = 'Сначала найди персонажа.';
     compatibilityStatus.textContent = 'Автопроверка совместимости — после поиска персонажа.';
-    canCalibrate = false; hasFirst = false;
+    canCalibrate = false; hasFirst = false; connectedGuid = null;
     report.value = '';
     try {
       const result = session.connect();
@@ -349,6 +372,7 @@
         guidTouched = true;
         result = await session.scan({ guid: guid.value, progress: percent => update(`Поиск персонажа… ${percent}%`) });
       }
+      connectedGuid = guid.value;
       result.build = clientBuild();
       buildStatus.textContent = `Сборка клиента: ${result.build || 'не определена'}`;
       try { result.profileSnapshot = HWoWProfileDiagnostics.capture(session, guid.value, result.build); }
@@ -392,10 +416,10 @@
     finally { setBusy(false); }
   }
   scan.addEventListener('click', event => { if (event.isTrusted) void scanPlayer(); });
+  function hasControllers() { return Boolean(trial || teleporter || flight); }
   async function autoConnect() {
-    if ((!automaticGuid && !guid.value.trim()) || document.hidden || host.style.getPropertyValue('display') === 'none' ||
-        busy || clipboardBusy || trial?.active || flight?.active ||
-        (!automaticGuid && (trial || flight)) || motionProbe?.active) return;
+    if ((!automaticGuid && !guid.value.trim()) || document.hidden || busy || clipboardBusy ||
+        modesStopping || hasControllers() || motionProbe?.active) return;
     if (connectClient()) await scanPlayer();
   }
   stop.addEventListener('click', event => { if (event.isTrusted) session.cancel(); });
@@ -530,6 +554,7 @@
     const locale = HWoWI18n.language === 'ru' ? 'ru-RU' : 'en-US';
     multiplierText.textContent = `${Number(speedRange.value).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`;
     for (const { button, value } of presetButtons) button.textContent = `${value.toLocaleString(locale)}×`;
+    renderMini();
   }
   renderMultiplier();
   speedRange.addEventListener('input', event => { if (event.isTrusted) setMultiplier(Number(speedRange.value)); });
@@ -567,30 +592,53 @@
     if (!event.isTrusted || !trial?.active) return;
     await trial.stop(); setBusy(busy);
   });
-  close.addEventListener('click', async event => {
-    if (!event.isTrusted) return;
-    if (motionProbe?.active) motionProbe.cancel();
-    if (trial?.active) await trial.stop();
-    if (!disableFlight()) { update('Полёт ещё активен. Остановись и повтори «Выключить полёт».', true); return; }
-    trial = null; teleporter = null; flight = null; session.cancel(); hasFirst = false; canCalibrate = false;
-    setBusy(busy); host.style.setProperty('display', 'none', 'important');
-    panelInput.focusGame();
+  // Panel visibility never changes ownership of game controllers or the session.
+  function setPanelMode(mode) {
+    panel.hidden = mode !== 'expanded';
+    mini.hidden = mode !== 'minimized';
+    host.style.setProperty('display', mode === 'hidden' ? 'none' : 'block', 'important');
+    renderMini();
+    if (mode !== 'expanded') panelInput.focusGame();
+  }
+  function showPanel() {
+    setPanelMode('expanded');
+    if (busy || clipboardBusy || modesStopping) return;
+    if (automaticGuid) { recoverPlayer(); return; }
+    if (hasControllers()) {
+      try {
+        session.view();
+        HWoWProfileDiagnostics.capture(session, connectedGuid || guid.value, clientBuild());
+      } catch (error) { update(error.message, true); }
+      setBusy(busy);
+      return;
+    }
+    void autoConnect();
+  }
+  minimize.addEventListener('click', event => { if (event.isTrusted) setPanelMode('minimized'); });
+  close.addEventListener('click', event => { if (event.isTrusted) setPanelMode('hidden'); });
+  mini.addEventListener('click', event => { if (event.isTrusted) showPanel(); });
+  stopAll.addEventListener('click', async event => {
+    if (!event.isTrusted || modesStopping || stopAll.disabled) return;
+    const previousTrial = trial, previousFlight = flight;
+    modesStopping = true; setBusy(busy);
+    try {
+      if (previousTrial?.active) await previousTrial.stop();
+      if (flight === previousFlight && !disableFlight())
+        update('Полёт ещё активен. Остановись и повтори «Выключить полёт».', true);
+    } catch (error) { update(error.message, true); }
+    finally { modesStopping = false; setBusy(busy); }
   });
   const panelInput = HWoWPanelInput.bind(root, { canvas: () => document.getElementById('canvas') || document.querySelector('canvas') });
   // Panel keys must not become movement commands. No listeners outside the panel.
   for (const event of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'wheel', 'paste', 'copy', 'cut', 'contextmenu'])
     root.addEventListener(event, evt => evt.stopPropagation());
   document.documentElement.append(host);
-  globalThis.__hwowFirefoxPanel = { show() {
-    host.style.setProperty('display', 'block', 'important');
-    void autoConnect();
-  } };
+  globalThis.__hwowFirefoxPanel = { show: showPanel };
   function recoverPlayer() {
-    if (!automaticGuid || document.hidden || !host.isConnected ||
-        host.style.getPropertyValue('display') === 'none' || busy || clipboardBusy) return;
+    if (!automaticGuid || document.hidden || !host.isConnected || busy || clipboardBusy || modesStopping) return;
     try {
       session.view();
-      HWoWProfileDiagnostics.capture(session, guid.value, clientBuild());
+      HWoWProfileDiagnostics.capture(session, connectedGuid || guid.value, clientBuild());
       setCurrentMap(session.report?.localPlayer?.map);
       if (trial || teleporter || flight) return;
     } catch (_) { /* A loading screen or replacement object needs fresh discovery. */ }
