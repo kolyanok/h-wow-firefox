@@ -1,4 +1,4 @@
-H-WoW for Firefox and Chrome 0.12.1
+H-WoW for Firefox and Chrome 0.13.0
 Experimental prerelease / Предварительный релиз
 
 ENGLISH
@@ -9,20 +9,27 @@ https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
 INSTALLATION
 
-Firefox 109+: download H-WoW-Firefox-0.12.1.zip from
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.12.1
+Firefox 109+: download H-WoW-Firefox-0.13.0.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.0
 Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
 and select the ZIP or manifest.json from the extracted folder. Repeat after
 restarting Firefox. A normal permanent Firefox installation requires Mozilla
 signing; this release is distributed for temporary loading.
 
-Chrome 102+: download and extract H-WoW-Chrome-0.12.1.zip. Open
+Before saving points, set these about:config preferences to true:
+extensions.webextensions.keepStorageOnUninstall
+extensions.webextensions.keepUuidOnUninstall
+Reuse the same Firefox profile. Temporary removal at exit can otherwise erase
+storage. H-WoW already includes a stable add-on ID. Mozilla guidance:
+https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
+
+Chrome 102+: download and extract H-WoW-Chrome-0.13.0.zip. Open
 chrome://extensions, enable Developer mode, click Load unpacked and select
 the extracted folder containing manifest.json. Click Reload on its extension
 card after replacing files during an update.
 
 Before updating, land and disable speed and flight using their buttons, or
-Disable all when available. Hiding or closing the panel in 0.12.1 keeps modes
+Disable all when available. Hiding or closing the panel in 0.13.0 keeps modes
 running. Refresh the extension and game tab after replacing the files.
 
 CONNECTION AND CONTROLS
@@ -72,12 +79,37 @@ The panel observes the position after 250 and 750 ms. Then take a step to
 check the actual movement. A position held in the client does not confirm
 acceptance by the server. Teleport changes XYZ within the current map.
 
-Quick locations: the catalog contains 68 points, with 58 available for WotLK
+Quick locations: the bundled catalog contains 68 points, with 58 for WotLK
 and 57 for MoP. The list shows only the current map and expansion. Search
 accepts English and Russian names and aliases. Select a point, click Use
 coordinates, then Teleport. The catalog does not change maps. Reach other
 continents using regular game transport. On maps without entries, the list
 is empty and manual XYZ teleport remains available.
+
+CUSTOM LOCATIONS
+
+Open Custom locations inside Teleport to XYZ. Enter a location name.
+Save XYZ stores the coordinate fields and the character's current map.
+Save position reads the character's current position again and stores it
+with the name and current map. Saving does not teleport the character.
+
+Custom locations use extension storage. Firefox temporary installations need
+the setup above to retain data across restarts. LastHavens and ShadoPan have
+separate catalogs. The current-map and search filters include your points. User-entered names are
+kept as entered when switching RU/EN. You can save up to 200 custom points
+per site, with names of 1–80 characters on one line. Coordinates must be
+finite, with |X| and |Y| at most 50000 and |Z| at most 20000.
+
+Delete location removes the selected custom point or hides a built-in point.
+Undo deletion restores the last removal while the panel session remains
+loaded; reloading the game tab clears that undo history. Restore built-ins
+unhides standard destinations and preserves all custom points. Hidden built-in
+points are also remembered separately for each site.
+
+Loading errors do not replace an unreadable catalog with an empty one. Use
+Retry loading after an error. Saving errors are shown; retry loading to check
+the stored state. Catalog actions do not change game memory. Use the separate
+Teleport button when you want to travel to the selected coordinates.
 
 The current map comes from the automatically detected player. The manual
 GUID fallback does not expose automatic map filtering.
@@ -142,36 +174,44 @@ variants. Database provenance does not mean every destination was tested live.
 Firefox gameplay support was checked in previous releases on both clients.
 See the current release notes for this version's validation and live checks.
 
-Permissions are activeTab, scripting and storage. Storage holds the language
-and per-site verified GUID. There is no permanent clipboardRead permission;
-the optional Paste GUID button uses the browser's Clipboard API. The extension
-loads local code only and has no telemetry. Chrome runs memory access in the
+Permissions remain activeTab, scripting and storage. Storage holds the language,
+per-site verified GUID, custom locations and hidden built-in point IDs. There
+is no permanent clipboardRead permission; the optional Paste GUID button uses
+the browser's Clipboard API. The extension loads local code only and has
+no telemetry. Chrome runs memory access in the
 page's MAIN world, with an isolated bridge limited to those preferences.
 
 DEVELOPMENT
 
 Run node --test tests/*.test.cjs with Node on PATH.
 Build both packages using Python 3.9+:
-python3 scripts/package.py --output ../release-0.12.1
+python3 scripts/package.py --output ../release-0.13.0
 The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
 
 РУССКИЙ
 
 УСТАНОВКА
 
-Firefox 109+: скачай H-WoW-Firefox-0.12.1.zip из релиза
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.12.1
+Firefox 109+: скачай H-WoW-Firefox-0.13.0.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.0
 Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
 дополнение» и выбери ZIP либо manifest.json из распакованной папки.
 После перезапуска Firefox загрузи дополнение снова.
 
-Chrome 102+: скачай и распакуй H-WoW-Chrome-0.12.1.zip. Открой
+Перед сохранением точек установи в about:config оба значения в true:
+extensions.webextensions.keepStorageOnUninstall
+extensions.webextensions.keepUuidOnUninstall
+Используй тот же профиль Firefox. Удаление временного дополнения при выходе
+иначе может стереть данные. Постоянный ID дополнения уже указан. Mozilla:
+https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
+
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.0.zip. Открой
 chrome://extensions, включи «Режим разработчика», нажми «Загрузить
 распакованное расширение» и выбери папку с manifest.json.
 После замены файлов нажми обновление на карточке расширения.
 
 Перед обновлением приземлись и выключи скорость и полёт отдельными кнопками
-либо кнопкой «Выключить всё», если она доступна. В версии 0.12.1 скрытие
+либо кнопкой «Выключить всё», если она доступна. В версии 0.13.0 скрытие
 и закрытие панели сохраняют работу режимов. После замены файлов обнови
 расширение и игровую вкладку.
 
@@ -250,6 +290,31 @@ LastHavens читает GUID текущего персонажа из игры. 
 остаётся ручной ввод XYZ. Автофильтр требует сборку с автоматическим
 определением персонажа; при ручном GUID на неизвестной сборке карта недоступна.
 
+СВОИ ТОЧКИ
+
+Раскрой «Свои точки» внутри «Телепорт по XYZ» и введи название.
+«Сохранить XYZ» сохраняет значения полей координат и текущую карту персонажа.
+«Сохранить позицию» заново читает текущую позицию персонажа и сохраняет её
+вместе с названием и картой. Сохранение не телепортирует персонажа.
+
+Свои точки сохраняются в хранилище расширения. Для временного дополнения
+Firefox сохранение после перезапуска требует настроек выше. У LastHavens и
+ShadoPan отдельные каталоги. Фильтры текущей карты
+и поиска применяются также к своим точкам. Пользовательские названия не
+меняются при переключении RU/EN. Для каждого сайта можно сохранить до 200
+своих точек. Название — от 1 до 80 символов в одну строку. Координаты должны
+быть конечными числами: |X| и |Y| не больше 50000, |Z| не больше 20000.
+
+«Удалить точку» удаляет выбранную свою точку либо скрывает стандартную.
+«Вернуть удалённую» возвращает последнее удаление, пока загружена текущая
+сессия панели; перезагрузка игры очищает эту историю отмены.
+«Вернуть стандартные» возвращает стандартные точки, сохраняя все свои.
+
+Ошибка загрузки не заменяет непрочитанный каталог пустым. Нажми «Повторить
+загрузку». Ошибка сохранения показывается в панели; повтори загрузку, чтобы
+проверить сохранённое состояние. Действия с каталогом не изменяют память игры.
+Для перемещения используй отдельную кнопку «Телепорт».
+
 Выбери RU или EN в заголовке панели. Язык запоминается. Пользовательские
 значения и диагностический JSON сохраняются в исходном виде.
 
@@ -267,6 +332,7 @@ LastHavens читает GUID текущего персонажа из игры. 
 Если полёт ещё активен, остановись и повтори выключение. Если восстановление
 не подтверждено после потери доступа к объекту, перезагрузи вкладку игры.
 
-Разрешения: activeTab, scripting и storage. Сохраняются язык и проверенный
-GUID отдельно для каждого сайта. Постоянного разрешения clipboardRead нет.
+Разрешения прежние: activeTab, scripting и storage. Сохраняются язык,
+проверенный GUID, свои точки и скрытые стандартные точки отдельно для
+каждого сайта. Постоянного разрешения clipboardRead нет.
 Код локальный, удалённые скрипты не загружаются, телеметрии нет.

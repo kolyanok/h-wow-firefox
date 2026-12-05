@@ -1,7 +1,7 @@
 'use strict';
 
 // Shared disposable game/controller fixture. This never loads or writes a real game client.
-module.exports = function installContentFixture(language = 'ru') {
+module.exports = function installContentFixture(language = 'ru', options = {}) {
     Object.defineProperty(navigator, 'language', { get: () => 'ru-RU' });
     const attach = Element.prototype.attachShadow;
     Element.prototype.attachShadow = function (options) {
@@ -9,16 +9,36 @@ module.exports = function installContentFixture(language = 'ru') {
       if (this.id === 'hwow-firefox-panel') globalThis.testPanelRoot = root;
       return root;
     };
-    const values = { hwowLanguage: language };
+    const values = options.values || { hwowLanguage: language };
+    if (Object.hasOwn(options, 'catalogState')) values[options.catalogKey] = structuredClone(options.catalogState);
     const state = globalThis.testFixture = { map: 0, discovers: 0, connects: 0, cancels: 0,
       trialPrepares: 0, flightPrepares: 0, speedStarts: 0, speedStops: 0, flightEnables: 0, flightDisables: 0,
-      trial: null, flight: null, probe: null, probeStarts: 0, probeCancels: 0, diagnosticGuids: [], blockFlightDisable: false, values };
+      trial: null, flight: null, probe: null, probeStarts: 0, probeCancels: 0, diagnosticGuids: [], blockFlightDisable: false, values,
+      position: options.position || { x: 1, y: 2, z: 3 }, readPositionCalls: 0,
+      catalogGets: 0, catalogWriteAttempts: 0, catalogWrites: 0,
+      failCatalogGet: Boolean(options.failCatalogGet), failCatalogSet: Boolean(options.failCatalogSet),
+      deferCatalogGet: Boolean(options.deferCatalogGet), deferCatalogSet: Boolean(options.deferCatalogSet) };
     globalThis.HWoWPlatform = { browserName: 'Chrome', mainWorld: true, storage: { local: {
       async get(keys) {
-        return Object.fromEntries((Array.isArray(keys) ? keys : [keys])
-          .filter(key => Object.hasOwn(values, key)).map(key => [key, values[key]]));
+        const requested = Array.isArray(keys) ? keys : [keys];
+        if (requested.some(key => /^hwowLocations\./.test(key))) {
+          state.catalogGets++;
+          if (state.failCatalogGet) throw new Error('Fixture catalog storage read failed');
+          if (state.deferCatalogGet) await new Promise(resolve => { state.finishCatalogGet = resolve; });
+        }
+        return Object.fromEntries(requested.filter(key => Object.hasOwn(values, key))
+          .map(key => [key, structuredClone(values[key])]));
       },
-      async set(input) { Object.assign(values, input); },
+      async set(input) {
+        const catalog = Object.keys(input).some(key => /^hwowLocations\./.test(key));
+        if (catalog) {
+          state.catalogWriteAttempts++;
+          if (state.failCatalogSet) throw new Error('Fixture catalog storage write failed');
+          if (state.deferCatalogSet) await new Promise(resolve => { state.finishCatalogSet = resolve; });
+        }
+        Object.assign(values, structuredClone(input));
+        if (catalog) state.catalogWrites++;
+      },
       async remove(key) { delete values[key]; }
     } } };
     globalThis.HWoWLocalPlayer = { supports: () => true };
@@ -91,13 +111,12 @@ module.exports = function installContentFixture(language = 'ru') {
       state.flight = controller;
       return controller;
     } };
-    globalThis.HWoWTeleport = { prepare() {
-      let position = { x: 1, y: 2, z: 3 };
-      return { readPosition: () => ({ ...position }),
-        diagnosePosition: () => ({ current: { ...position }, cached: { ...position }, separation: 0 }),
+    globalThis.HWoWTeleport = { prepare(session) {
+      return { readPosition: () => { state.readPositionCalls++; session.view(); return { ...state.position }; },
+        diagnosePosition: () => { session.view(); return { current: { ...state.position }, cached: { ...state.position }, separation: 0 }; },
         moveTo(target) {
-          const before = position; position = { ...target };
-          return { stage: 'moved', before, after: { ...position } };
+          session.view(); const before = { ...state.position }; state.position = { ...target };
+          return { stage: 'moved', before, after: { ...state.position } };
         }
       };
     } };

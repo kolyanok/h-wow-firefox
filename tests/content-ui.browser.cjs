@@ -22,10 +22,11 @@ async function fixture(browser, url, savedLanguage = 'ru') {
     '<body><canvas id="canvas" tabindex="0" style="width:700px;height:700px"></canvas></body></html>' }));
   await page.evaluateOnNewDocument(require('./fixtures/content-ui-setup.cjs'), savedLanguage);
   await page.goto(url);
-  for (const name of ['sites.js', 'i18n.js', 'locations.js', 'panel-input.js', 'content.js'])
+  for (const name of ['sites.js', 'i18n.js', 'locations.js', 'custom-locations.js', 'custom-location-store.js', 'panel-input.js', 'content.js'])
     await page.addScriptTag({ path: source(name) });
   await page.waitForFunction(() => testPanelRoot && testFixture.session?.report?.complete &&
-    HWoWI18n.language === testFixture.values.hwowLanguage);
+    HWoWI18n.language === testFixture.values.hwowLanguage &&
+    !testPanelRoot.querySelector('.custom-name').disabled);
   return { page, context, errors };
 }
 

@@ -9,6 +9,44 @@
   // Russian source strings are stable keys. Internal diagnostics keep their raw data.
   const dictionary = Object.freeze(Object.fromEntries(`
 Язык	Language
+Свои точки	Custom locations
+Название точки	Location name
+Например: Место для рыбалки	Example: Fishing spot
+Сохранить XYZ	Save XYZ
+Сохранить позицию	Save position
+Удалить точку	Delete location
+Вернуть удалённую	Undo deletion
+Вернуть стандартные	Restore built-ins
+Повторить загрузку	Retry loading
+Загружаю свои точки…	Loading custom locations…
+Свои точки загружены.	Custom locations loaded.
+Сохраняю каталог…	Saving catalog…
+Своя точка сохранена.	Custom location saved.
+Точка удалена.	Location deleted.
+Удалённая точка возвращена.	Deleted location restored.
+Стандартные точки возвращены.	Built-in locations restored.
+Каталог не загружен. Повтори загрузку.	The catalog is not loaded. Retry loading.
+Сохранено. Точка скрыта текущим фильтром.	Saved. The location is hidden by the current filter.
+Название и карта сохраняются вместе с координатами.	The name and map are saved with the coordinates.
+Свои точки сохраняются отдельно для LastHavens и ShadoPan.	Custom locations are saved separately for LastHavens and ShadoPan.
+Вернуть удалённые стандартные точки	Restore removed built-in locations
+Сначала подключись к персонажу и дождись определения карты.	Connect to your character and wait for the map to be detected first.
+Введи название точки.	Enter a location name.
+Модуль каталога точек не загружен.	The location catalog module is not loaded.
+Сохранённый каталог точек повреждён или имеет неподдерживаемый формат.	The saved location catalog is damaged or has an unsupported format.
+Название точки должно содержать от 1 до 80 символов без переносов строк.	The location name must contain 1–80 characters on one line.
+Для сохранения точки нужна текущая карта персонажа.	The character's current map is required to save a location.
+Нужны конечные числа: |X| и |Y| не больше 50000, |Z| не больше 20000.	Finite numbers are required: |X| and |Y| at most 50000, |Z| at most 20000.
+Каталог своих точек превышает допустимый размер.	The custom location catalog exceeds the size limit.
+Не удалось создать идентификатор точки.	Could not create a location identifier.
+Можно сохранить не больше 200 своих точек.	You can save up to 200 custom locations.
+Точка с таким идентификатором уже существует.	A location with this identifier already exists.
+Точка не найдена.	Location not found.
+Мои точки	My locations
+Своя точка.	Custom location.
+Хранилище своих точек недоступно.	Custom location storage is unavailable.
+Ключ каталога точек не поддержан.	The location catalog key is unsupported.
+Блокировка каталога точек недоступна.	The location catalog lock is unavailable.
 Можно вставить через кнопку или ⌘V / Ctrl+V. Браузер может показать меню «Вставить».	Use the button or ⌘V / Ctrl+V to paste. Your browser may show a Paste menu.
 Если браузер показал меню «Вставить», выбери этот пункт.	If your browser shows a Paste menu, select Paste.
 Браузер не разрешил чтение. Нажми «Вставить GUID» ещё раз и выбери «Вставить» в меню.	Your browser did not allow clipboard access. Click Paste GUID again and select Paste in the menu.

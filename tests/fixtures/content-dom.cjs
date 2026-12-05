@@ -4,6 +4,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
+const { TextEncoder } = require('node:util');
 const installFixture = require('./content-ui-setup.cjs');
 const project = path.resolve(__dirname, '../..');
 
@@ -105,14 +107,15 @@ class Document extends EventTarget {
   querySelector(selector) { return this.documentElement.querySelector(selector); }
 }
 
-const settle = async () => { for (let turn = 0; turn < 8; turn++) await Promise.resolve(); };
+const settle = async () => { for (let turn = 0; turn < 32; turn++) await Promise.resolve(); };
 
-async function loadPanel(siteId = 'shadopan', { automatic = true } = {}) {
+async function loadPanel(siteId = 'shadopan', options = {}) {
+  const { automatic = true } = options;
   const document = new Document(); const intervals = new Map(); const timeouts = new Map(); let timer = 0;
   const windowEvents = new EventTarget();
   const context = vm.createContext({ console, Element, document, navigator: {}, URL,
     location: new URL(siteId === 'shadopan' ? 'https://play.shadopan.com/' : 'https://lasthavens.com/play'),
-    performance, innerWidth: 1280, innerHeight: 900,
+    performance, crypto: webcrypto, TextEncoder, structuredClone, innerWidth: 1280, innerHeight: 900,
     setInterval(callback) { intervals.set(++timer, callback); return timer; },
     clearInterval(id) { intervals.delete(id); },
     setTimeout(callback) { timeouts.set(++timer, callback); return timer; },
@@ -120,7 +123,8 @@ async function loadPanel(siteId = 'shadopan', { automatic = true } = {}) {
     addEventListener: windowEvents.addEventListener.bind(windowEvents)
   });
   context.window = context;
-  vm.runInContext('(' + installFixture.toString() + ')("ru")', context);
+  context.fixtureOptions = { ...options, catalogKey: 'hwowLocations.' + siteId };
+  vm.runInContext('(' + installFixture.toString() + ')("ru", fixtureOptions)', context);
   context.HWoWLocalPlayer.supports = () => automatic;
   context.HWoWSites = { current: () => ({ id: siteId, title: siteId,
     profileId: siteId === 'shadopan' ? 'shadopan-mop-layout-v1' : 'lasthavens-wotlk-layout-v1' }),
@@ -128,7 +132,7 @@ async function loadPanel(siteId = 'shadopan', { automatic = true } = {}) {
   const subscribers = new Set();
   context.HWoWI18n = { language: 'ru', t: (text, fields) => String(text).replace(/\{(\w+)\}/g, (all, key) => fields?.[key] ?? all),
     bind() {}, subscribe(callback) { subscribers.add(callback); }, setLanguage(language) { this.language = language; for (const callback of subscribers) callback(language); } };
-  for (const name of ['locations.js', 'panel-input.js', 'content.js'])
+  for (const name of ['locations.js', 'custom-locations.js', 'custom-location-store.js', 'panel-input.js', 'content.js'])
     vm.runInContext(fs.readFileSync(path.join(project, name), 'utf8'), context, { filename: name });
   await settle();
   const root = context.testPanelRoot;

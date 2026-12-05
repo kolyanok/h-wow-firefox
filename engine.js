@@ -83,7 +83,7 @@
       const memory = this.provider();
       const buffer = getBuffer(memory);
       this.memory = memory;
-      this.report = { version: '0.12.1', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
+      this.report = { version: '0.13.0', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
         shared: typeof SharedArrayBuffer !== 'undefined' &&
           Object.prototype.toString.call(buffer) === '[object SharedArrayBuffer]',
         speedCandidates: [], guidMatches: [], descriptorCandidates: [], complete: false };

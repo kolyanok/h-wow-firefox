@@ -46,7 +46,7 @@ function pageWorld(url, extension = null) {
     }
   };
   const context = vm.createContext({
-    URL, location, window, setTimeout, clearTimeout,
+    URL, location, window, setTimeout, clearTimeout, TextEncoder,
     ...(extension ? { browser: extension } : {})
   });
   run(context, 'sites.js');
@@ -70,7 +70,7 @@ function bridgeFixture(url = SHADO, initial = {}) {
       });
     };
   }
-  run(isolated.context, 'chrome-storage.js');
+  for (const file of ['locations.js', 'custom-locations.js', 'chrome-storage.js']) run(isolated.context, file);
   run(main.context, 'chrome-bootstrap.js');
   run(main.context, 'platform.js');
   return { storage, isolated, main, local: main.context.HWoWPlatform.storage.local };
@@ -102,6 +102,78 @@ test('Chrome MAIN runtime round-trips current-site GUID and language without ext
     assert.deepEqual(plain(await fixture.local.get(guidKey)), {});
     assert.equal(fixture.storage.values.hwowLanguage, 'en');
   }
+});
+
+function personalCatalog(name = 'My camp') {
+  return { schemaVersion: 1,
+    points: [{ id: 'custom-12345678-1234-4234-8234-123456789abc', name,
+      map: 0, x: -8900.125, y: 650, z: 95.25 }],
+    hiddenBuiltins: ['stormwind'] };
+}
+
+test('Chrome bridge persists only the current site catalog and round-trips custom points and deletions', async () => {
+  for (const [url, site, other] of [[LAST, 'lasthavens', 'shadopan'], [SHADO, 'shadopan', 'lasthavens']]) {
+    const key = `hwowLocations.${site}`, foreign = `hwowLocations.${other}`;
+    const fixture = bridgeFixture(url, { [foreign]: personalCatalog('Other server'), hwowLanguage: 'ru' });
+    const saved = personalCatalog('Моя точка');
+    await fixture.local.set({ [key]: saved });
+    assert.deepEqual(plain(await fixture.local.get(key)), { [key]: saved });
+    assert.deepEqual(plain(fixture.storage.values[foreign]), personalCatalog('Other server'));
+    await assert.rejects(fixture.local.get(foreign), /preference/i);
+    await assert.rejects(fixture.local.set({ [foreign]: saved }), /preference/i);
+    await assert.rejects(fixture.local.remove(foreign), /preference/i);
+    assert.equal(fixture.storage.values.hwowLanguage, 'ru');
+    const guidKey = site === 'lasthavens' ? 'lastVerifiedPlayerGuid' : 'lastVerifiedPlayerGuid.shadopan';
+    await fixture.local.set({ [key]: saved, [guidKey]: GUID, hwowLanguage: 'en' });
+    assert.deepEqual(plain(await fixture.local.get([key, guidKey, 'hwowLanguage'])),
+      { [key]: saved, [guidKey]: GUID, hwowLanguage: 'en' });
+
+    // Deleting a custom point and restoring built-ins remain ordinary bounded catalog updates.
+    const deleted = { schemaVersion: 1, points: [], hiddenBuiltins: ['stormwind'] };
+    await fixture.local.set({ [key]: deleted });
+    assert.deepEqual(plain(await fixture.local.get(key)), { [key]: deleted });
+    const restored = { schemaVersion: 1, points: [], hiddenBuiltins: [] };
+    await fixture.local.set({ [key]: restored });
+    assert.deepEqual(plain(await fixture.local.get(key)), { [key]: restored });
+    await fixture.local.remove(key);
+    assert.deepEqual(plain(await fixture.local.get(key)), {});
+    assert.equal(fixture.storage.values[guidKey], GUID);
+    assert.equal(fixture.storage.values.hwowLanguage, 'en');
+    assert.deepEqual(plain(fixture.storage.values[foreign]), personalCatalog('Other server'));
+  }
+});
+
+test('Chrome bridge rejects malformed or oversized catalog writes before touching storage', async () => {
+  const key = 'hwowLocations.shadopan';
+  const fixture = bridgeFixture();
+  const point = personalCatalog().points[0];
+  const invalid = [null, [], {}, { schemaVersion: 2, points: [], hiddenBuiltins: [] },
+    { ...personalCatalog(), unexpected: true },
+    { ...personalCatalog(), points: [{ ...point, unexpected: 'field' }] },
+    { ...personalCatalog(), points: [{ ...point, name: 'x'.repeat(81) }] },
+    { ...personalCatalog(), points: [{ ...point, map: -1 }] },
+    { ...personalCatalog(), points: [{ ...point, x: Infinity }] },
+    { ...personalCatalog(), points: [{ ...point, z: 20001 }] },
+    { ...personalCatalog(), points: [{ ...point, id: 'stormwind' }] },
+    { ...personalCatalog(), hiddenBuiltins: ['unknown-built-in'] },
+    { ...personalCatalog(), points: Array.from({ length: 201 }, () => ({ ...point })) }];
+  for (const value of invalid) await assert.rejects(fixture.local.set({ [key]: value }));
+  // An invalid catalog also prevents a mixed update from partially saving another preference.
+  await assert.rejects(fixture.local.set({ hwowLanguage: 'en', [key]: invalid[0] }));
+  assert.deepEqual(fixture.storage.calls, []);
+});
+
+test('Chrome bridge reports a corrupt saved catalog without discarding or replacing it', async () => {
+  const key = 'hwowLocations.shadopan';
+  const corrupt = { schemaVersion: 2, points: [{ name: 'old point' }], hiddenBuiltins: [] };
+  const fixture = bridgeFixture(SHADO, { [key]: corrupt, hwowLanguage: 'ru' });
+  await assert.rejects(fixture.local.get(key));
+  assert.deepEqual(plain(fixture.storage.values[key]), corrupt);
+  assert.deepEqual(fixture.storage.calls, [['get', [key]]]);
+  // Failed catalog validation does not poison the serialized preferences queue.
+  await fixture.local.set({ hwowLanguage: 'en' });
+  assert.deepEqual(plain(await fixture.local.get('hwowLanguage')), { hwowLanguage: 'en' });
+  assert.deepEqual(plain(fixture.storage.values[key]), corrupt);
 });
 
 test('Chrome bridge rejects foreign keys, arbitrary operations and malformed values before storage', async () => {
@@ -244,12 +316,14 @@ test('Chrome service worker injects the preference bridge isolated before the MA
   const files = fixture.scripts.filter(spec => spec.files);
   assert.equal(files.length, 2);
   assert.equal(files[0].world, 'ISOLATED');
-  assert.deepEqual(plain(files[0].files), ['sites.js', 'chrome-storage.js']);
+  assert.deepEqual(plain(files[0].files), ['sites.js', 'locations.js', 'custom-locations.js', 'chrome-storage.js']);
   assert.equal(files[1].world, 'MAIN');
-  for (const name of ['chrome-bootstrap.js', 'platform.js', 'i18n.js', 'engine.js', 'content.js'])
+  for (const name of ['chrome-bootstrap.js', 'platform.js', 'i18n.js', 'engine.js', 'locations.js', 'custom-locations.js', 'content.js'])
     assert.ok(files[1].files.includes(name), name);
   assert.ok(files[1].files.indexOf('platform.js') < files[1].files.indexOf('i18n.js'));
   assert.ok(files[1].files.indexOf('i18n.js') < files[1].files.indexOf('content.js'));
+  assert.ok(files[1].files.indexOf('locations.js') < files[1].files.indexOf('custom-locations.js'));
+  assert.ok(files[1].files.indexOf('custom-locations.js') < files[1].files.indexOf('content.js'));
   for (const spec of fixture.scripts) assert.deepEqual(plain(spec.target), { tabId: 7, frameIds: [0] });
 });
 

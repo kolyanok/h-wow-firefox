@@ -1,4 +1,4 @@
-/* The page-facing bridge has access only to current-site GUID and language preferences. */
+/* The page-facing bridge has access only to current-site GUID/catalog and language preferences. */
 (() => {
   'use strict';
   const site = globalThis.HWoWSites?.current();
@@ -10,7 +10,8 @@
   const CHANNEL = 'hwow-preferences-v1';
   const guidKey = site.id === 'lasthavens' ? 'lastVerifiedPlayerGuid' :
     'lastVerifiedPlayerGuid.' + site.id;
-  const allowedKeys = new Set(['hwowLanguage', guidKey]);
+  const catalogKey = `hwowLocations.${site.id}`;
+  const allowedKeys = new Set(['hwowLanguage', guidKey, catalogKey]);
   let queue = Promise.resolve();
 
   function keys(value) {
@@ -24,14 +25,24 @@
     if (key === 'hwowLanguage') return value === 'ru' || value === 'en';
     return typeof value === 'string' && /^0x[0-9a-f]{16}$/i.test(value) && BigInt(value) !== 0n;
   }
+  function catalogValue(value) {
+    const validate = globalThis.HWoWCustomLocations?.validateState;
+    if (typeof validate !== 'function') throw new Error('Custom teleport locations are unavailable.');
+    // The isolated copy validates and clones; MAIN never receives arbitrary storage access.
+    return validate(value);
+  }
   async function execute(message) {
     switch (message.method) {
       case 'get': {
         const requested = keys(message.value);
         const values = await extension.storage.local.get(requested);
         const result = {};
-        for (const key of requested)
-          if (Object.hasOwn(values, key) && validValue(key, values[key])) result[key] = values[key];
+        for (const key of requested) {
+          if (!Object.hasOwn(values, key)) continue;
+          // A corrupt catalog must surface as a load failure, not an empty list that may overwrite it.
+          if (key === catalogKey) result[key] = catalogValue(values[key]);
+          else if (validValue(key, values[key])) result[key] = values[key];
+        }
         return result;
       }
       case 'set': {
@@ -39,9 +50,12 @@
         if (!values || typeof values !== 'object' || Array.isArray(values))
           throw new Error('Unsupported preference values.');
         const requested = keys(Object.keys(values));
-        if (!requested.every(key => validValue(key, values[key])))
-          throw new Error('Unsupported preference value.');
-        await extension.storage.local.set(Object.fromEntries(requested.map(key => [key, values[key]])));
+        const canonical = requested.map(key => {
+          if (key === catalogKey) return [key, catalogValue(values[key])];
+          if (!validValue(key, values[key])) throw new Error('Unsupported preference value.');
+          return [key, values[key]];
+        });
+        await extension.storage.local.set(Object.fromEntries(canonical));
         return null;
       }
       case 'remove':

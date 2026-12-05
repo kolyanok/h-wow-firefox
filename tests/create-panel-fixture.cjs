@@ -7,7 +7,7 @@ const path = require('node:path');
 const installFixture = require('./fixtures/content-ui-setup.cjs');
 const project = path.resolve(__dirname, '..');
 const destination = path.resolve(process.argv[2] || path.join(project, '../panel-lifecycle-fixture.html'));
-const scripts = ['i18n.js', 'locations.js', 'panel-input.js', 'content.js'];
+const scripts = ['i18n.js', 'locations.js', 'custom-locations.js', 'custom-location-store.js', 'panel-input.js', 'content.js'];
 const script = text => '<script>\n' + text.replace(/<\/script/gi, '<\\/script') + '\n</script>';
 const setup = `(${installFixture.toString()})('ru');
   globalThis.fixtureErrors = [];

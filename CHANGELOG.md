@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.0
+
+- Added persistent custom teleport locations, with separate catalogs for LastHavens and ShadoPan in the browser's extension storage.
+- Added **Save XYZ** for coordinate-field values and **Save position** for a fresh read of the character's position. Each point includes a name and current map; custom names are preserved across language changes.
+- Added deletion of custom points, persistent hiding of built-in points, undo of the last deletion during the current panel session and restoration of the standard points without removing custom destinations.
+- Custom points use the existing map and search filters. Storage validation limits each site to 200 custom points and reports load/save errors without automatically resetting the saved catalog.
+- Added English/Russian controls and messages for catalog management. Browser permissions remain unchanged.
+
+По-русски:
+
+- Добавлены постоянные свои точки телепорта с отдельными каталогами LastHavens и ShadoPan в хранилище расширения.
+- Добавлены **Сохранить XYZ** для значений полей и **Сохранить позицию** для свежего чтения позиции персонажа. Сохраняются название и текущая карта; пользовательские названия не переводятся при смене языка.
+- Добавлены удаление своих точек, постоянное скрытие стандартных, отмена последнего удаления в текущей сессии панели и возврат стандартных точек без удаления своих.
+- Свои точки учитывают фильтры карты и поиска. Для каждого сайта можно сохранить до 200 своих точек. Ошибки загрузки/сохранения показываются без автоматического сброса сохранённого каталога.
+- Добавлены RU/EN элементы управления каталогом. Разрешения браузера не изменились.
+
 ## 0.12.1
 
 - Fixed LastHavens automatic character discovery after its loader changed from `ad50558279` to `4deecfe216`.

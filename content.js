@@ -8,6 +8,7 @@
   const session = new HWoWMemory.Session();
   const browserName = HWoWPlatform.browserName;
   const storage = HWoWPlatform.storage.local;
+  const catalogStore = HWoWCustomLocationStore.create(storage, `hwowLocations.${site.id}`);
   const automaticGuid = HWoWLocalPlayer.supports(site.profileId, HWoWSites.build(document, site));
   document.getElementById('hwow-firefox-panel')?.remove();
   const host = document.createElement('div');
@@ -26,7 +27,7 @@
     button{cursor:pointer} button:hover{background:#44454d} button:disabled{opacity:.45;cursor:default} button.primary{background:#deb054;border-color:#deb054;color:#201b12;font-weight:650} button.primary:hover{background:#f2c573}
     button.window-control{width:23px;height:25px;padding:0;border:0;font-size:21px;background:none;color:#bbb} button.window-control:hover{background:#44454d} .row{display:flex;gap:6px;margin-top:7px}.row>*{flex:1} input{width:100%;font:11px ui-monospace,monospace;margin-top:6px}
     label{font-size:11px;color:#c6c4be} code{font:10px ui-monospace,monospace;user-select:all;display:block;padding:6px;background:#111217;border-radius:5px;overflow-wrap:anywhere}
-    #status{font-size:12px;white-space:pre-line} #status[data-error=true]{color:#ffb1a2} textarea{width:100%;height:110px;resize:vertical;font:10px/1.4 ui-monospace,monospace;margin-top:6px} details summary{cursor:pointer;color:#c6c4be;font-size:11px}
+    #status{font-size:12px;white-space:pre-line} #status[data-error=true],.catalog-status[data-error=true]{color:#ffb1a2} textarea{width:100%;height:110px;resize:vertical;font:10px/1.4 ui-monospace,monospace;margin-top:6px} details summary{cursor:pointer;color:#c6c4be;font-size:11px}
     .multiplier{font-size:28px;font-weight:650;letter-spacing:-1px;line-height:1.1;margin:7px 0;color:#f6be55}.presets{gap:3px}.presets button{padding:5px 2px;font-size:10px}.presets button[aria-pressed=true]{color:#201b12;background:#deb054;border-color:#deb054} .language{width:43px;margin:0;padding:4px 2px;font-size:11px} input[type=range]{accent-color:#deb054;padding:0;margin:7px 0 0}
     .mode-actions{display:flex;align-items:center;gap:8px;margin-top:8px}.mode-actions .hint{margin:0}.stop-all{flex:none;font-size:11px}
     .mini{font:600 12px/1.2 system-ui,sans-serif;padding:9px 11px;white-space:nowrap;color:#f6f3e9;border:1px solid #4d483b;border-radius:10px;background:#191a1e;box-shadow:0 6px 24px #0008}.mini[data-active=true]{color:#f6be55;border-color:#b88c3c}
@@ -57,7 +58,7 @@
   minimize.setAttribute('aria-label', 'Свернуть панель'); minimize.title = 'Свернуть панель';
   const close = el('button', '×', header, 'window-control close');
   close.setAttribute('aria-label', 'Скрыть панель'); close.title = 'Скрыть панель';
-  el('div', `${site.title} / 0.12.1`, panel, 'tag');
+  el('div', `${site.title} / 0.13.0`, panel, 'tag');
   const buildStatus = el('p', 'Сборка клиента: определяю…', panel, 'hint');
   const compatibilityStatus = el('p', 'Автопроверка совместимости — после поиска персонажа.', panel, 'hint');
   const status = el('p', 'Проверь доступ к памяти открытого клиента.', panel); status.id = 'status'; status.setAttribute('role', 'status');
@@ -123,7 +124,10 @@
   const locationSearch = el('input', '', teleportBox); locationSearch.type = 'search'; locationSearch.placeholder = 'Поиск локации'; locationSearch.setAttribute('aria-label', 'Поиск точки телепорта');
   const locationList = el('select', '', teleportBox); locationList.setAttribute('aria-label', 'Точка телепорта');
   const locationInfo = el('p', '', teleportBox, 'hint');
-  const fillLocation = el('button', 'Подставить координаты', teleportBox);
+  locationInfo.setAttribute('data-hwow-no-i18n', '');
+  const locationActions = el('div', '', teleportBox, 'row');
+  const fillLocation = el('button', 'Подставить координаты', locationActions);
+  const deleteLocation = el('button', 'Удалить точку', locationActions, 'delete-location');
   el('p', 'Карта определяется автоматически. Переход между континентами — обычным транспортом.', teleportBox, 'hint');
   const coordinateRow = el('div', '', teleportBox, 'row');
   const coordinates = {};
@@ -138,6 +142,24 @@
   const readPosition = el('button', 'Моя позиция', teleportButtons); readPosition.disabled = true;
   const movePosition = el('button', 'Телепорт', teleportButtons, 'primary'); movePosition.disabled = true;
   const teleportStatus = el('p', 'Сначала найди персонажа.', teleportBox, 'hint');
+  const customEditor = el('details', '', teleportBox, 'custom-editor');
+  el('summary', 'Свои точки', customEditor);
+  const customNameLabel = el('label', 'Название точки', customEditor);
+  const customName = el('input', '', customNameLabel, 'custom-name');
+  customName.type = 'text'; customName.maxLength = 80; customName.placeholder = 'Например: Место для рыбалки';
+  customName.setAttribute('aria-label', 'Название точки');
+  const saveActions = el('div', '', customEditor, 'row');
+  const saveCustom = el('button', 'Сохранить XYZ', saveActions, 'save-custom');
+  const saveCurrent = el('button', 'Сохранить позицию', saveActions, 'save-current');
+  el('p', 'Название и карта сохраняются вместе с координатами.', customEditor, 'hint');
+  const restoreActions = el('div', '', customEditor, 'row');
+  const undoLocation = el('button', 'Вернуть удалённую', restoreActions, 'undo-location');
+  const restoreDefaults = el('button', 'Вернуть стандартные', restoreActions, 'restore-defaults');
+  restoreDefaults.title = 'Вернуть удалённые стандартные точки';
+  const catalogStatus = el('p', 'Загружаю свои точки…', customEditor, 'hint catalog-status');
+  catalogStatus.setAttribute('role', 'status');
+  const retryCatalog = el('button', 'Повторить загрузку', customEditor, 'retry-catalog'); retryCatalog.hidden = true;
+  el('p', 'Свои точки сохраняются отдельно для LastHavens и ShadoPan.', customEditor, 'hint');
   const calibration = el('details', '', panel, 'box');
   el('summary', 'Диагностика направления', calibration);
   el('p', 'После поиска сравни направление до и после поворота персонажа.', calibration, 'hint');
@@ -159,6 +181,8 @@
   let connectedGuid = null;
   let modesStopping = false;
   let currentMap = null;
+  let customState = HWoWCustomLocations.empty;
+  let catalogReady = false, catalogBusy = false, lastRemoved = null;
   let visibleLocations = [];
   let trial = null;
   let teleporter = null, motionProbe = null, flight = null;
@@ -194,7 +218,16 @@
     for (const input of Object.values(coordinates)) input.disabled = state || probing || clipboardBusy || modesStopping || !teleporter;
     stopAll.disabled = state || clipboardBusy || modesStopping || (!running && !flying);
     renderMini();
-    fillLocation.disabled = state || probing || clipboardBusy || modesStopping || !teleporter || !locationList.value;
+    fillLocation.disabled = state || probing || clipboardBusy || modesStopping || catalogBusy || !catalogReady || !teleporter || !locationList.value;
+    const catalogLocked = state || probing || clipboardBusy || modesStopping || catalogBusy || !catalogReady;
+    locationList.disabled = catalogBusy || !catalogReady; locationSearch.disabled = catalogBusy || !catalogReady;
+    customName.disabled = catalogLocked;
+    saveCustom.disabled = catalogLocked || !teleporter || currentMap === null || !customName.value.trim();
+    saveCurrent.disabled = saveCustom.disabled;
+    deleteLocation.disabled = catalogLocked || !selectedLocation();
+    undoLocation.disabled = catalogLocked || !lastRemoved;
+    restoreDefaults.disabled = catalogLocked || !customState.hiddenBuiltins.length;
+    retryCatalog.disabled = catalogBusy;
   };
   const writeReport = value => {
     // Keep discovery data intact; the visible report omits unrelated entities.
@@ -278,8 +311,8 @@
   function showLocationInfo() {
     const item = selectedLocation();
     locationInfo.textContent = item ? `${localized(item, 'name')} · ${localized(item, 'mapName')}. ${localized(item, 'note') || ''}` :
-      currentMap === null ? 'Автофильтр станет доступен после подключения к персонажу.' :
-      locationSearch.value.trim() ? 'Точки не найдены.' : 'Нет точек для текущей карты.';
+      HWoWI18n.t(currentMap === null ? 'Автофильтр станет доступен после подключения к персонажу.' :
+      locationSearch.value.trim() ? 'Точки не найдены.' : 'Нет точек для текущей карты.');
     setBusy(busy);
   }
   function renderLocations() {
@@ -290,9 +323,10 @@
     const mapOption = el('option', currentMap === null ? mapName : `${mapName} (map ${currentMap})`, locationMap);
     mapOption.value = currentMap === null ? '' : String(currentMap);
     locationList.replaceChildren();
-    visibleLocations = HWoWLocations.filter(site.profileId, currentMap, locationSearch.value);
+    visibleLocations = HWoWCustomLocations.filter(customState, site.profileId, currentMap, locationSearch.value);
     for (const item of visibleLocations) {
       const option = el('option', localized(item, 'name'), locationList); option.value = item.id;
+      option.setAttribute('data-hwow-no-i18n', '');
     }
     if ([...locationList.options].some(option => option.value === previous)) locationList.value = previous;
     showLocationInfo();
@@ -311,6 +345,95 @@
     for (const axis of ['x', 'y', 'z']) coordinates[axis].value = String(item[axis]);
     teleportStatus.textContent = 'Координаты точки подставлены.';
   });
+  function catalogMessage(message, error = false) {
+    catalogStatus.textContent = message;
+    catalogStatus.dataset.error = String(error);
+  }
+  async function loadCatalog(quiet = false) {
+    if (catalogBusy) return;
+    const wasReady = catalogReady;
+    catalogBusy = true; retryCatalog.hidden = true; setBusy(busy);
+    if (!quiet || !wasReady) catalogMessage('Загружаю свои точки…');
+    try {
+      const next = await catalogStore.load();
+      customState = next; catalogReady = true;
+      renderLocations();
+      if (!quiet || !wasReady) catalogMessage('Свои точки загружены.');
+    } catch (error) {
+      catalogReady = false; retryCatalog.hidden = false; customEditor.open = true;
+      catalogMessage(error.message || 'Каталог не загружен. Повтори загрузку.', true);
+    } finally { catalogBusy = false; setBusy(busy); }
+  }
+  async function changeCatalog(change, message, after) {
+    if (catalogBusy || !catalogReady) return false;
+    catalogBusy = true; setBusy(busy); catalogMessage('Сохраняю каталог…');
+    try {
+      const next = await change();
+      customState = next;
+      renderLocations();
+      const resultMessage = after?.(next);
+      catalogMessage(resultMessage || message);
+      return true;
+    } catch (error) {
+      catalogMessage(error.message || 'Каталог не загружен. Повтори загрузку.', true);
+      return false;
+    } finally { catalogBusy = false; setBusy(busy); }
+  }
+  function coordinateInput() {
+    if (Object.values(coordinates).some(input => !input.value.trim())) throw new Error('Заполни X, Y и Z.');
+    return Object.fromEntries(Object.entries(coordinates).map(([axis, input]) => [axis, Number(input.value)]));
+  }
+  async function savePoint(useCurrentPosition) {
+    if (catalogBusy || !catalogReady || busy || clipboardBusy || modesStopping || motionProbe?.active || !teleporter) return;
+    try {
+      const enteredName = customName.value;
+      if (!enteredName.trim()) throw new Error('Введи название точки.');
+      session.view();
+      const map = session.report?.localPlayer?.map;
+      if (!Number.isInteger(map) || map < 0 || map !== currentMap)
+        throw new Error('Сначала подключись к персонажу и дождись определения карты.');
+      const position = useCurrentPosition ? teleporter.readPosition() : coordinateInput();
+      const point = HWoWCustomLocations.createPoint({ name: enteredName, map,
+        x: position.x, y: position.y, z: position.z });
+      await changeCatalog(() => catalogStore.add(point), 'Своя точка сохранена.', () => {
+        if (customName.value === enteredName) customName.value = '';
+        if (visibleLocations.some(item => item.id === point.id)) {
+          locationList.value = point.id; showLocationInfo();
+          return 'Своя точка сохранена.';
+        }
+        return 'Сохранено. Точка скрыта текущим фильтром.';
+      });
+    } catch (error) { catalogMessage(error.message, true); setBusy(busy); }
+  }
+  customName.addEventListener('input', () => setBusy(busy));
+  saveCustom.addEventListener('click', event => { if (event.isTrusted) void savePoint(false); });
+  saveCurrent.addEventListener('click', event => { if (event.isTrusted) void savePoint(true); });
+  deleteLocation.addEventListener('click', event => {
+    if (!event.isTrusted || deleteLocation.disabled) return;
+    const item = selectedLocation(); if (!item) return;
+    let removed;
+    void changeCatalog(async () => {
+      const result = await catalogStore.remove(item.id);
+      removed = result.removed;
+      return result.state;
+    }, 'Точка удалена.', () => { if (removed != null) lastRemoved = removed; customEditor.open = true; });
+  });
+  undoLocation.addEventListener('click', event => {
+    if (!event.isTrusted || undoLocation.disabled || !lastRemoved) return;
+    const removed = lastRemoved;
+    void changeCatalog(() => catalogStore.restore(removed), 'Удалённая точка возвращена.', () => {
+      if (lastRemoved === removed) lastRemoved = null;
+      const id = typeof removed === 'string' ? removed : removed.id;
+      if (visibleLocations.some(item => item.id === id)) { locationList.value = id; showLocationInfo(); }
+    });
+  });
+  restoreDefaults.addEventListener('click', event => {
+    if (!event.isTrusted || restoreDefaults.disabled) return;
+    void changeCatalog(() => catalogStore.restoreBuiltins(), 'Стандартные точки возвращены.', () => {
+      if (typeof lastRemoved === 'string') lastRemoved = null;
+    });
+  });
+  retryCatalog.addEventListener('click', event => { if (event.isTrusted) void loadCatalog(); });
   renderLocations();
   HWoWI18n.bind(root);
   HWoWI18n.subscribe(() => {
@@ -330,6 +453,7 @@
   storage.get('hwowLanguage').then(saved => {
     if (!languageTouched && ['ru', 'en'].includes(saved.hwowLanguage)) HWoWI18n.setLanguage(saved.hwowLanguage);
   }).catch(() => {});
+  void loadCatalog();
   function connectClient() {
     if (busy || clipboardBusy || trial?.active || flight?.active || motionProbe?.active) return false;
     trial = null; teleporter = null; motionProbe = null; flight = null;
@@ -602,6 +726,7 @@
   }
   function showPanel() {
     setPanelMode('expanded');
+    void loadCatalog(true);
     if (busy || clipboardBusy || modesStopping) return;
     if (automaticGuid) { recoverPlayer(); return; }
     if (hasControllers()) {
