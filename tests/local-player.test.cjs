@@ -14,6 +14,8 @@ const teleportAPI = require('../teleport.js');
 
 const PROFILE = 'shadopan-mop-layout-v1';
 const BUILD = 'ff0e47602830';
+const CURRENT_BUILD = '5352a13c4145';
+const FUTURE_BUILD = 'ffeeddccbb9988776655';
 const MANAGER_POINTER = 0x15d57c4;
 const PLAYER_POINTER = 0x162049c;
 const BYTES = 0x1630000;
@@ -73,11 +75,16 @@ function readDuring(shared, buffer, onRead) {
   }
 }
 
-test('automatic ownership supports only the verified profile and exact build', () => {
-  assert.equal(localPlayer.supports(PROFILE, BUILD), true);
+test('automatic ownership accepts valid build identifiers and validates the supported profile separately', () => {
+  for (const build of [BUILD, CURRENT_BUILD, FUTURE_BUILD, 'a'.repeat(64)])
+    assert.equal(localPlayer.supports(PROFILE, build), true);
+  // Site routing chooses the profile; a valid loader hash is not a profile allowlist.
+  assert.equal(localPlayer.supports('lasthavens-wotlk-layout-v1', BUILD), true);
   for (const [profile, build] of [
-    [PROFILE, 'ff0e47602831'], ['lasthavens-wotlk-layout-v1', BUILD],
-    [PROFILE, undefined], [undefined, BUILD], [PROFILE, { toString() { throw new Error('coercion'); } }]
+    ['unknown-profile', BUILD], [undefined, BUILD], [{}, BUILD],
+    [PROFILE, undefined], [PROFILE, null], [PROFILE, ''], [PROFILE, 'short'],
+    [PROFILE, 'g'.repeat(12)], [PROFILE, 'a'.repeat(65)],
+    [PROFILE, { toString() { throw new Error('coercion'); } }]
   ]) {
     assert.equal(localPlayer.supports(profile, build), false);
     assert.throws(() => localPlayer.read(null, profile, build), /не поддержано/);
@@ -407,5 +414,74 @@ for (const shared of [false, true]) {
     assert.deepEqual(compatibility.inspect(session, recovered.guid, BUILD).features,
       { speed: true, flight: true, teleport: true });
     assert.deepEqual(snapshot(buffer), restored);
+  });
+}
+
+// MoP retains the original 5.4.8 image addresses across compiler rebuilds. The
+// current 5352a13c4145 getter bodies confirm the same roots as ff0e47602830;
+// unknown identifiers still need the complete fresh ownership/profile checks.
+for (const shared of [false, true]) {
+  const label = shared ? 'shared' : 'ordinary';
+
+  test(`current and future MoP builds discover authoritative ownership and prepare controllers (${label})`, () => {
+    for (const build of [CURRENT_BUILD, FUTURE_BUILD]) {
+      const { memory, buffer, character } = fixture(shared);
+      character(0xc000, 0xf000, 0x011700000000bbccn);
+      const before = snapshot(buffer);
+      assert.equal(localPlayer.read(buffer, PROFILE, build).guid, '0x011700000000aabb');
+      const session = new Session(() => memory, PROFILE);
+      session.connect();
+      const report = session.discoverPlayer(build);
+      assert.equal(report.complete, true);
+      assert.equal(report.guid, '0x011700000000aabb');
+      assert.equal(report.localPlayer.map, 0);
+      assert.deepEqual(compatibility.inspect(session, report.guid, build).features,
+        { speed: true, flight: true, teleport: true });
+      for (const api of [speedAPI, flightAPI, teleportAPI])
+        assert.ok(api.prepare(session, report.guid, build));
+      assert.deepEqual(snapshot(buffer), before);
+    }
+  });
+
+  test(`unknown MoP builds cannot bypass mismatched GUID, descriptor links or object headers (${label})`, () => {
+    for (const build of [CURRENT_BUILD, FUTURE_BUILD]) {
+      for (const [offset, value] of [
+        [MANAGER + 232, 0xaabc], [PLAYER + 40, 0xaabc],
+        [PLAYER + 2220 - 92, DESCRIPTOR + 4], [DESCRIPTOR + 16, 9]
+      ]) {
+        const { memory, buffer, view } = fixture(shared);
+        view.setUint32(offset, value, true);
+        const before = snapshot(buffer);
+        assert.throws(() => localPlayer.read(buffer, PROFILE, build));
+        const session = new Session(() => memory, PROFILE);
+        session.connect();
+        assert.throws(() => session.discoverPlayer(build));
+        assert.equal(session.report.complete, false);
+        for (const api of [speedAPI, flightAPI, teleportAPI])
+          assert.throws(() => api.prepare(session, '0x011700000000aabb', build));
+        assert.deepEqual(snapshot(buffer), before);
+      }
+    }
+  });
+
+  test(`unknown-build controllers reject a fresh incompatible profile before any write (${label})`, async () => {
+    for (const build of [CURRENT_BUILD, FUTURE_BUILD]) {
+      const { memory, buffer, view } = fixture(shared);
+      const session = new Session(() => memory, PROFILE);
+      session.connect();
+      const report = session.discoverPlayer(build);
+      const speed = speedAPI.prepare(session, report.guid, build);
+      const flight = flightAPI.prepare(session, report.guid, build);
+      const teleport = teleportAPI.prepare(session, report.guid, build);
+      view.setFloat32(PLAYER + 2220, 2.75, true);
+      const changedByGame = snapshot(buffer);
+      assert.equal(compatibility.inspect(session, report.guid, build).compatible, false);
+      await assert.rejects(speed.start({ delayMs: 0, durationMs: null }));
+      assert.equal(flight.enable().stage, 'unconfirmed');
+      assert.notEqual(teleport.moveTo({ x: -8912.5, y: -126.5, z: 81.5 }).stage, 'moved');
+      for (const api of [speedAPI, flightAPI, teleportAPI])
+        assert.throws(() => api.prepare(session, report.guid, build));
+      assert.deepEqual(snapshot(buffer), changedByGame);
+    }
   });
 }

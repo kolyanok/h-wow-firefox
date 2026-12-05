@@ -73,7 +73,7 @@ async function openPanel(tab) {
       return;
     }
 
-    const runtimeFiles = ["sites.js", "profiles.js", "platform.js", "i18n.js", "local-player.js", "engine.js", "profile-diagnostics.js", "compatibility.js", "trial.js", "teleport.js", "movement-probe.js", "flight.js", "guid-input.js", "locations.js", "panel-input.js", "content.js"];
+    const runtimeFiles = ["sites.js", "profiles.js", "platform.js", "i18n.js", "player-context.js", "local-player.js", "engine.js", "profile-diagnostics.js", "compatibility.js", "trial.js", "teleport.js", "movement-probe.js", "flight.js", "guid-input.js", "locations.js", "panel-input.js", "content.js"];
     if (chromeBuild) {
       // Only this limited preferences bridge has access to extension storage.
       checkedMainResult(await extension.scripting.executeScript({

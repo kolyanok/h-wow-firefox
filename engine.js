@@ -3,6 +3,7 @@
   'use strict';
   const sites = globalThis.HWoWSites || (typeof module !== 'undefined' && module.exports ? require('./sites.js') : null);
   const profiles = globalThis.HWoWProfiles || (typeof module !== 'undefined' && module.exports ? require('./profiles.js') : null);
+  const playerContext = globalThis.HWoWPlayerContext || (typeof module !== 'undefined' && module.exports ? require('./player-context.js') : null);
   const localPlayer = globalThis.HWoWLocalPlayer || (typeof module !== 'undefined' && module.exports ? require('./local-player.js') : null);
   if (typeof location !== 'undefined' && !sites?.current()) return;
   if (globalThis.HWoWMemory) return;
@@ -13,7 +14,7 @@
   const pause = () => new Promise(resolve => setTimeout(resolve, 0));
 
   function pageMemory() {
-    const page = window.wrappedJSObject || (globalThis.HWoWPlatform?.mainWorld === true ? window : null);
+    const page = globalThis.HWoWPlatform?.mainWorld === true ? window : window.wrappedJSObject;
     if (!page) throw new Error('Объект игры недоступен. Перезагрузи расширение и вкладку игры.');
     const site = sites.current();
     if (!site) throw new Error('Открой поддерживаемую страницу игры.');
@@ -65,8 +66,10 @@
     #facingFirst = null;
     #localPlayer = null;
 
-    constructor(provider = pageMemory, profileId = sites.current()?.profileId || 'lasthavens-wotlk-layout-v1') {
+    constructor(provider = pageMemory, profileId = sites.current()?.profileId || 'lasthavens-wotlk-layout-v1',
+      contextProvider = () => playerContext?.read(profileId) || null) {
       this.provider = provider;
+      this.contextProvider = contextProvider;
       Object.defineProperty(this, 'layout', { value: profiles.get(profileId), enumerable: true });
       this.memory = null;
       this.generation = 0;
@@ -80,7 +83,7 @@
       const memory = this.provider();
       const buffer = getBuffer(memory);
       this.memory = memory;
-      this.report = { version: '0.12.0', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
+      this.report = { version: '0.12.1', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
         shared: typeof SharedArrayBuffer !== 'undefined' &&
           Object.prototype.toString.call(buffer) === '[object SharedArrayBuffer]',
         speedCandidates: [], guidMatches: [], descriptorCandidates: [], complete: false };
@@ -100,7 +103,7 @@
       }
       const buffer = getBuffer(this.memory);
       if (this.#localPlayer) {
-        const current = localPlayer.read(buffer, this.layout.id, this.#localPlayer.build);
+        const current = localPlayer.read(buffer, this.layout.id, this.#localPlayer.build, this.contextProvider());
         if (current.guid !== this.#localPlayer.guid || current.player !== this.#localPlayer.player ||
             current.descriptor !== this.#localPlayer.descriptor || current.map !== this.#localPlayer.map)
           throw new Error('Активный персонаж или карта изменились. Подключись заново.');
@@ -114,7 +117,7 @@
         speedCandidates: [], guidMatches: [], descriptorCandidates: [] } : null;
       const started = performance.now();
       const buffer = this.view();
-      const player = localPlayer.read(buffer, this.layout.id, build);
+      const player = localPlayer.read(buffer, this.layout.id, build, this.contextProvider());
       const layout = this.layout;
       const view = new DataView(buffer);
       const values = Array.from({ length: 9 }, (_, index) => view.getFloat32(player.row + index * 4, true));

@@ -1,22 +1,23 @@
-/* Build-specific, read-only access to the client's active-player ownership chain. */
+/* Structurally checked, read-only access to the client's active-player ownership chain. */
 (() => {
   'use strict';
   if (globalThis.HWoWLocalPlayer) return;
 
   const MOP_PROFILE = 'shadopan-mop-layout-v1';
   const WOTLK_PROFILE = 'lasthavens-wotlk-layout-v1';
-  const builds = Object.freeze({
-    [MOP_PROFILE]: Object.freeze({ build: 'ff0e47602830',
+  const ownershipProfiles = Object.freeze({
+    [MOP_PROFILE]: Object.freeze({
       minimumBytes: 0x162049c + 4, descriptorOffset: 4,
       managerGuidOffset: 232, managerMapOffset: 240 }),
-    [WOTLK_PROFILE]: Object.freeze({ build: 'ad50558279',
+    [WOTLK_PROFILE]: Object.freeze({ legacyBuild: 'ad50558279',
       minimumBytes: 0x65b89c + 128, descriptorOffset: 8,
       managerGuidOffset: 192, managerMapOffset: 200 })
   });
-  // MoP globals are derived from named active-player getters and verified live.
+  // These MoP addresses belong to the original 5.4.8 client image, not the loader build.
+  // Named active-player getters in both old and rebuilt modules use these same globals.
   const MOP_MANAGER_POINTER = 0x15d57c4;
   const MOP_PLAYER_POINTER = 0x162049c;
-  // LastHavens pthread list and frame-driver game-thread ID, verified in this build.
+  // Legacy LastHavens globals are used only for ad50558279 without published metadata.
   const THREAD_HEAD = 0x65b89c;
   const GAME_THREAD_ID = 0x3034d4;
   const MAX_THREADS = 256;
@@ -26,8 +27,8 @@
     Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, 'byteLength').get;
 
   function supports(profileId, build) {
-    return typeof profileId === 'string' && typeof build === 'string' &&
-      Object.hasOwn(builds, profileId) && builds[profileId].build === build;
+    if (typeof profileId !== 'string' || typeof build !== 'string') return false;
+    return Object.hasOwn(ownershipProfiles, profileId) && /^[a-f0-9]{10,64}$/.test(build);
   }
 
   function bufferInfo(buffer) {
@@ -40,17 +41,20 @@
     throw new Error('Тип памяти клиента не подтверждён.');
   }
 
-  function read(buffer, profileId, build) {
+  function read(buffer, profileId, build, hints = null) {
     if (!supports(profileId, build))
       throw new Error('Автоматическое определение персонажа для этой сборки пока не поддержано.');
-    const config = builds[profileId];
+    const config = ownershipProfiles[profileId];
+    const dynamic = profileId === WOTLK_PROFILE && hints !== null && hints !== undefined;
+    if (profileId === WOTLK_PROFILE && !dynamic && build !== config.legacyBuild)
+      throw new Error('Метаданные игровых потоков пока недоступны. Дождись загрузки мира.');
     const profileAPI = globalThis.HWoWProfiles ||
       (typeof module !== 'undefined' && module.exports ? require('./profiles.js') : null);
     if (!profileAPI) throw new Error('Модуль профилей клиента не загружен.');
     const layout = profileAPI.get(profileId);
     const speedOffset = config.descriptorOffset - layout.descriptorPointers[0];
     const { bytes, shared } = bufferInfo(buffer);
-    if (!Number.isSafeInteger(bytes) || bytes < config.minimumBytes || bytes > 0x100000000 || bytes % 4)
+    if (!Number.isSafeInteger(bytes) || bytes < (dynamic ? 256 : config.minimumBytes) || bytes > 0x100000000 || bytes % 4)
       throw new Error('Размер памяти клиента не подходит для определения персонажа.');
     const view = new DataView(buffer);
     const sharedWords = shared ? new Uint32Array(buffer) : null;
@@ -130,8 +134,65 @@
       return { thread: selected, threadId: gameId };
     }
 
+    function dynamicThreadContext() {
+      const invalid = () => { throw new Error('Метаданные игровых потоков клиента не подтверждены.'); };
+      if (!hints || typeof hints !== 'object' || Array.isArray(hints)) invalid();
+      const data = (object, key) => {
+        const descriptor = Object.getOwnPropertyDescriptor(object, key);
+        if (!descriptor || !Object.hasOwn(descriptor, 'value')) invalid();
+        return descriptor.value;
+      };
+      const pointers = data(hints, 'threadPointers');
+      const debugRingAddress = data(hints, 'debugRingAddress');
+      const debugRingSize = data(hints, 'debugRingSize');
+      if (!Array.isArray(pointers)) invalid();
+      const count = data(pointers, 'length');
+      if (!count || count > MAX_THREADS) invalid();
+      if (!Number.isSafeInteger(debugRingAddress) || debugRingAddress <= 0 || debugRingAddress % 4 ||
+          !Number.isSafeInteger(debugRingSize) || debugRingSize < 1 || debugRingSize > 65536 ||
+          debugRingAddress + 32 + debugRingSize * 16 > bytes) invalid();
+      const threadPointers = [];
+      const unique = new Set();
+      for (let index = 0; index < count; index++) {
+        const value = data(pointers, String(index));
+        address(value, 32);
+        if (unique.has(value)) invalid();
+        unique.add(value);
+        threadPointers.push(value);
+      }
+      return { threadPointers, gameIdAddress: debugRingAddress + 20 };
+    }
+    const context = dynamic ? dynamicThreadContext() : null;
+
+    function dynamicGameThread() {
+      const gameId = word(context.gameIdAddress);
+      if (!gameId) throw new Error('Игровой поток ещё не готов. Дождись загрузки мира.');
+      let selected = 0;
+      for (const thread of context.threadPointers) {
+        if (word(thread + 24) !== gameId) continue;
+        if (selected) throw new Error('Не удалось однозначно определить игровой поток.');
+        selected = thread;
+      }
+      if (!selected) throw new Error('Игровой поток пока отсутствует. Войди персонажем в мир.');
+      // Start at the published worker rather than a build-specific browser-thread head.
+      const seen = new Set();
+      let current = selected;
+      do {
+        if (seen.has(current) || seen.size >= MAX_THREADS)
+          throw new Error('Список потоков клиента зациклен или превышает допустимый размер.');
+        seen.add(current);
+        if (word(current) !== current) throw new Error('Поток клиента больше недоступен.');
+        const next = pointer(current + 8, 32);
+        const previous = pointer(current + 12, 32);
+        if (word(next + 12) !== current || word(previous + 8) !== current)
+          throw new Error('Связи списка потоков клиента изменились.');
+        current = next;
+      } while (current !== selected);
+      return { thread: selected, threadId: gameId };
+    }
+
     function wotlkSnapshot() {
-      const owner = gameThread();
+      const owner = dynamic ? dynamicGameThread() : gameThread();
       // The browser pthread head has separate TLS storage and is never interpreted here.
       const tls = Math.floor((owner.thread + 127) / 8) * 8;
       const manager = pointer(tls + 16, config.managerMapOffset + 4);

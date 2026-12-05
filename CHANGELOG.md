@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.12.1
+
+- Fixed LastHavens automatic character discovery after its loader changed from `ad50558279` to `4deecfe216`.
+- LastHavens now derives the game-thread context from the current loader's published metadata. Compatible loader rebuilds no longer require a new hardcoded loader hash or global address.
+- Discovery validates the game thread, TLS, object manager, GUID and current character references with stable observations. Invalid metadata is rejected; the old static fallback is used only for `ad50558279` when metadata is absent.
+- Automatic LastHavens discovery reads the current GUID instead of depending on a remembered character ID. Changes to the metadata format or WotLK object layout still require adaptation.
+- Removed the ShadoPan loader-hash gate after verifying the same PE global addresses and object layout in `ff0e47602830` and `5352a13c4145`. Both clients accept compatible compiler rebuilds with fresh structure checks; changed data paths or layouts still require adaptation.
+- The compact panel and hide/minimize behavior from 0.12.0 are retained.
+
+По-русски:
+
+- Исправлен автоматический поиск персонажа LastHavens после смены загрузчика с `ad50558279` на `4deecfe216`.
+- Контекст игрового потока LastHavens теперь определяется по метаданным текущего загрузчика. Для совместимой пересборки больше не нужны отдельный хеш или новый статический глобальный адрес в расширении.
+- При поиске сверяются поток игры, TLS, менеджер объектов, GUID и ссылки текущего персонажа. Неподтверждённые метаданные отклоняются. Старый статический путь оставлен только для `ad50558279` при отсутствии метаданных.
+- LastHavens читает текущий GUID из игры вместо зависимости от сохранённого ID. Изменение формата метаданных или структуры WotLK по-прежнему требует адаптации.
+- Убрано ограничение ShadoPan по хешу загрузчика после сверки одинаковых глобальных адресов PE и структуры в `ff0e47602830` и `5352a13c4145`. Оба клиента принимают совместимые пересборки компилятора со свежей проверкой структуры; изменённые цепочки данных или смещения требуют адаптации.
+- Компактная панель и скрытие/сворачивание из 0.12.0 сохранены.
+
 ## 0.12.0
 
 - Reduced the desktop panel width to 300 pixels and tightened its layout.

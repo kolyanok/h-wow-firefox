@@ -24,6 +24,12 @@ test('uses the browser language and exposes the saved language preference key', 
 test('translates UI, nested errors and interpolated status without modifying unknown data', () => {
   const { api } = load();
   assert.equal(api.t('Включить полёт'), 'Enable flight');
+  assert.equal(api.t('Метаданные игровых потоков пока недоступны. Дождись загрузки мира.'),
+    'Game-thread metadata is not available yet. Wait for the world to load.');
+  assert.equal(api.t('Метаданные игровых потоков клиента не подтверждены.'),
+    "The client's game-thread metadata has not been confirmed.");
+  assert.equal(api.t('Память TLS игрового потока не подтверждена.'),
+    "The game thread's TLS memory has not been confirmed.");
   assert.equal(api.t('Свернуть панель'), 'Minimize panel');
   assert.equal(api.t('Развернуть панель'), 'Expand panel');
   assert.equal(api.t('Выключить всё'), 'Disable all');
@@ -172,7 +178,7 @@ test('disconnect stops observing and prevents later language updates to the remo
 
 test('Russian UI and memory error literals all have an English translation', () => {
   const { api } = load();
-  const files = ['content.js', 'engine.js', 'local-player.js', 'compatibility.js', 'trial.js', 'flight.js',
+  const files = ['content.js', 'engine.js', 'local-player.js', 'player-context.js', 'compatibility.js', 'trial.js', 'flight.js',
     'teleport.js', 'movement-probe.js', 'profile-diagnostics.js', 'guid-input.js'];
   const missing = new Set();
   for (const file of files) {

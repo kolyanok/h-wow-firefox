@@ -96,11 +96,16 @@ function duringRead(shared, buffer, callback) {
   }
 }
 
-test('LastHavens automatic discovery accepts only the verified build', () => {
+test('LastHavens automatic discovery accepts valid build identifiers and requires metadata for unverified builds', () => {
   assert.equal(localPlayer.supports(PROFILE, BUILD), true);
+  for (const build of ['ad50558278', '72ac832f86', '4deecfe216', 'a147fe3950bc']) {
+    assert.equal(localPlayer.supports(PROFILE, build), true);
+    assert.throws(() => localPlayer.read(null, PROFILE, build), /Метаданные игровых потоков/);
+  }
   for (const [profile, build] of [
-    [PROFILE, 'ad50558278'], [PROFILE, '72ac832f86'],
-    ['shadopan-mop-layout-v1', BUILD], [{}, BUILD], [PROFILE, {}]
+    [PROFILE, ''], [PROFILE, '4deecfe21g'], [PROFILE, 'abcdefghi'],
+    [PROFILE, 'a'.repeat(65)], ['unsupported-profile', BUILD],
+    ['unknown-profile', BUILD], [{}, BUILD], [PROFILE, {}]
   ]) {
     assert.equal(localPlayer.supports(profile, build), false);
     assert.throws(() => localPlayer.read(null, profile, build), /не поддержано/);

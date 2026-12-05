@@ -1,4 +1,4 @@
-H-WoW for Firefox and Chrome 0.12.0
+H-WoW for Firefox and Chrome 0.12.1
 Experimental prerelease / Предварительный релиз
 
 ENGLISH
@@ -9,29 +9,40 @@ https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
 INSTALLATION
 
-Firefox 109+: download H-WoW-Firefox-0.12.0.zip from
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.12.0
+Firefox 109+: download H-WoW-Firefox-0.12.1.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.12.1
 Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
 and select the ZIP or manifest.json from the extracted folder. Repeat after
 restarting Firefox. A normal permanent Firefox installation requires Mozilla
 signing; this release is distributed for temporary loading.
 
-Chrome 102+: download and extract H-WoW-Chrome-0.12.0.zip. Open
+Chrome 102+: download and extract H-WoW-Chrome-0.12.1.zip. Open
 chrome://extensions, enable Developer mode, click Load unpacked and select
 the extracted folder containing manifest.json. Click Reload on its extension
 card after replacing files during an update.
 
 Before updating, land and disable speed and flight using their buttons, or
-Disable all when available. Hiding or closing the panel in 0.12.0 keeps modes
+Disable all when available. Hiding or closing the panel in 0.12.1 keeps modes
 running. Refresh the extension and game tab after replacing the files.
 
 CONNECTION AND CONTROLS
 
 Enter the game world, stand still without temporary speed effects, then click
-H-WoW in the extensions menu. Automatic character detection is available on
-LastHavens ad50558279 and ShadoPan ff0e47602830. If the world is still loading,
-wait for it to finish. The panel checks for a character once per second.
-Speed and flight are enabled with their own buttons.
+H-WoW in the extensions menu. LastHavens automatic detection reads the current
+loader's published game-thread metadata and validates the WotLK character
+structure. Layouts have been checked for ad50558279 and 4deecfe216. Detection
+is no longer limited to a particular LastHavens loader hash. Normal loader
+rebuilds can work while the metadata format and object layout stay compatible;
+changes to either may require adaptation. If metadata is still loading, wait
+for the world. Invalid metadata leaves the connection unavailable.
+
+ShadoPan follows the verified ActivePlayer chain and checks the MoP object
+structure. Layouts have been checked for ff0e47602830 and 5352a13c4145. Its
+verified PE global addresses remain stable across these compiler rebuilds.
+Automatic discovery for both clients accepts a valid loader build identifier
+and fresh structure checks rather than a list of allowed hashes. A changed
+memory layout or object structure still requires adaptation. The panel checks
+for a character once per second. Speed and flight use their own buttons.
 
 PANEL CONTROLS
 
@@ -68,8 +79,8 @@ coordinates, then Teleport. The catalog does not change maps. Reach other
 continents using regular game transport. On maps without entries, the list
 is empty and manual XYZ teleport remains available.
 
-The current map comes from the automatically detected player. Older/unknown
-builds using manual GUID entry do not expose automatic map filtering.
+The current map comes from the automatically detected player. The manual
+GUID fallback does not expose automatic map filtering.
 
 After boats, zeppelins, portals or character replacement, the panel waits for
 the new object and reconnects on the supported automatic-detection builds.
@@ -80,19 +91,32 @@ Choose RU or EN in the panel header. The initial language follows the browser,
 and the chosen language is stored. Catalog labels and interface messages
 switch language; diagnostic JSON and user-entered values remain unchanged.
 
-MANUAL GUID ON OLDER OR UNKNOWN BUILDS
+MANUAL GUID DIAGNOSTIC FALLBACK
+
+Both supported clients normally discover the GUID automatically. If automatic
+detection is unavailable, for example because the loader build identifier
+cannot be detected, the manual field remains a diagnostic fallback. It does
+not bypass missing build identification or incompatible object structures.
 
 1. Stand still without temporary speed effects and run in game chat:
    /dump UnitGUID("player")
 2. Paste the GUID or the entire chat line into the panel. Use Paste GUID or
    native Cmd+V / Ctrl+V. Firefox may show its Paste menu.
 3. Click Connect, then Find character. The full memory search may take time.
-4. Functions become available after a fresh successful structure check.
-   A verified GUID is saved separately for each site. Forget ID removes it.
+4. Game functions still require a valid loader build identifier and a fresh
+   successful structure check. A verified GUID is saved separately for each
+   site. Forget ID removes it.
 
-A new loader build number is accepted only when the fresh object structure
-matches the relevant WotLK or MoP profile. An incompatible structure requires
-an adaptation. Cached success or a known build number does not bypass checks.
+LastHavens reads the current character GUID from the game and does not use a
+remembered GUID to select an active character. It validates the game thread,
+TLS, object manager, GUID and object references in two stable observations.
+The old static context is retained only for ad50558279 when thread metadata
+is absent. Metadata that is present but invalid never selects this fallback.
+
+Fresh object structure must match the relevant WotLK or MoP profile. A changed
+layout requires adaptation. Cached success or a known loader hash does not
+bypass checks. ShadoPan keeps its verified PE global addresses and validates
+the current ActivePlayer chain and object structure on every discovery.
 
 DIAGNOSTICS AND DATA
 
@@ -128,26 +152,26 @@ DEVELOPMENT
 
 Run node --test tests/*.test.cjs with Node on PATH.
 Build both packages using Python 3.9+:
-python3 scripts/package.py --output ../release-0.12.0
+python3 scripts/package.py --output ../release-0.12.1
 The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
 
 РУССКИЙ
 
 УСТАНОВКА
 
-Firefox 109+: скачай H-WoW-Firefox-0.12.0.zip из релиза
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.12.0
+Firefox 109+: скачай H-WoW-Firefox-0.12.1.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.12.1
 Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
 дополнение» и выбери ZIP либо manifest.json из распакованной папки.
 После перезапуска Firefox загрузи дополнение снова.
 
-Chrome 102+: скачай и распакуй H-WoW-Chrome-0.12.0.zip. Открой
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.12.1.zip. Открой
 chrome://extensions, включи «Режим разработчика», нажми «Загрузить
 распакованное расширение» и выбери папку с manifest.json.
 После замены файлов нажми обновление на карточке расширения.
 
 Перед обновлением приземлись и выключи скорость и полёт отдельными кнопками
-либо кнопкой «Выключить всё», если она доступна. В версии 0.12.0 скрытие
+либо кнопкой «Выключить всё», если она доступна. В версии 0.12.1 скрытие
 и закрытие панели сохраняют работу режимов. После замены файлов обнови
 расширение и игровую вкладку.
 
@@ -155,17 +179,39 @@ chrome://extensions, включи «Режим разработчика», на�
 
 Войди персонажем в мир на https://lasthavens.com/play или
 https://play.shadopan.com/, остановись без временных ускорений и нажми H-WoW
-в меню расширений. На LastHavens ad50558279 и ShadoPan ff0e47602830
-персонаж определяется автоматически. Панель проверяет подключение раз
-в секунду и дожидается загрузки мира после транспорта или портала.
-Выбранный множитель сохраняется; игровые функции включаются кнопками.
+в меню расширений. LastHavens читает метаданные игровых потоков текущего
+загрузчика и проверяет структуру персонажа WotLK. Структура сверена для
+ad50558279 и 4deecfe216. Автопоиск больше не привязан к хешу LastHavens:
+обычная пересборка загрузчика может работать без обновления расширения,
+если формат метаданных и структура объекта остаются совместимыми.
+Изменение формата или смещений требует адаптации. Если метаданные пока
+не готовы, дождись загрузки мира. Неподтверждённые данные не используются.
 
-На старых и неизвестных сборках выполни /dump UnitGUID("player") в чате.
+ShadoPan использует проверяемую цепочку ActivePlayer и структуру MoP.
+Структура сверена для ff0e47602830 и 5352a13c4145; глобальные адреса PE
+сохранились между этими пересборками компилятора. Автопоиск обоих клиентов
+принимает корректный идентификатор сборки и заново проверяет структуру
+вместо ограничения списком хешей. Изменение расположения памяти или полей
+объекта по-прежнему требует адаптации. Панель проверяет подключение раз
+в секунду и дожидается загрузки мира после транспорта или портала.
+Множитель сохраняется; игровые функции включаются кнопками.
+
+Оба клиента обычно находят GUID автоматически. Если автопоиск недоступен,
+например не определён идентификатор сборки загрузчика, ручное поле остаётся
+диагностическим запасным вариантом. Оно не отменяет проверку идентификатора
+сборки и совместимости структуры.
+Выполни /dump UnitGUID("player") в чате.
 Вставь ID или строку из чата через кнопку либо Cmd+V / Ctrl+V. Firefox может
 показать системное меню «Вставить». Нажми «Подключиться», затем
 «Найти персонажа». Полный поиск по памяти может занять время.
 После успешной проверки GUID сохраняется отдельно для каждого сайта.
 «Забыть ID» удаляет сохранённое значение.
+
+LastHavens читает GUID текущего персонажа из игры. Сохранённый ID не задаёт
+выбор активного персонажа. Дважды сверяются поток игры, TLS, менеджер
+объектов, GUID и ссылки персонажа. Старый статический контекст сохраняется
+только для ad50558279 при отсутствии метаданных. Если метаданные есть,
+но не проходят проверку, этот запасной путь не используется.
 
 УПРАВЛЕНИЕ
 

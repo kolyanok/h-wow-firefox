@@ -22,6 +22,9 @@
 Объект игры недоступен. Перезагрузи расширение и вкладку игры.	The game object is unavailable. Reload the extension and the game tab.
 Браузер не предоставил доступ к буферу WebAssembly. Нужна адаптация подключения.	The browser did not provide access to the WebAssembly buffer. The connection needs to be adapted.
 Тип памяти клиента не подтверждён.	The client memory type has not been confirmed.
+Метаданные игровых потоков пока недоступны. Дождись загрузки мира.	Game-thread metadata is not available yet. Wait for the world to load.
+Метаданные игровых потоков клиента не подтверждены.	The client's game-thread metadata has not been confirmed.
+Память TLS игрового потока не подтверждена.	The game thread's TLS memory has not been confirmed.
 Скрыть панель	Hide panel
 Свернуть панель	Minimize panel
 Развернуть панель	Expand panel

@@ -186,7 +186,10 @@ test('MAIN memory access is explicit, branded and never invokes a game memory ge
   const memory = new WebAssembly.Memory({ initial: 1 });
   const main = engineWorld({ HWoWPlatform: { mainWorld: true } });
   main.window.nfMemory = memory;
+  let waiverGetters = 0;
+  Object.defineProperty(main.window, 'wrappedJSObject', { get() { waiverGetters++; throw new Error('page getter'); } });
   assert.equal(new main.context.HWoWMemory.Session().connect().bytes, memory.buffer.byteLength);
+  assert.equal(waiverGetters, 0);
 
   const isolated = engineWorld();
   isolated.window.nfMemory = memory;
