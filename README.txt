@@ -1,5 +1,5 @@
-H-WoW for Firefox and Chrome 0.13.5
-Experimental prerelease / Предварительный релиз
+H-WoW for Firefox and Chrome 0.13.5.1
+Experimental naming edition / Экспериментальная версия с изменёнными названиями
 
 ENGLISH
 
@@ -7,23 +7,32 @@ Supported pages:
 https://lasthavens.com/play — WotLK 3.3.5 (12340)
 https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
+COSMETIC CHANGES ONLY
+
+This edition renames internal functions and adds a source-code Easter egg.
+Game behavior remains the public 0.13.5 baseline; all existing LastHavens
+features are retained. There is no new compatibility or stealth functionality.
+The newest ShadoPan locks are not adapted here. This edition does not fix the
+current ShadoPan client.
+
 INSTALLATION
 
-SHADOPAN NOTICE: the latest page pins the original Module.nfTakeCheatAlert.
-H-WoW keeps that callback and the Module pointer unchanged. Before runtime or
+SHADOPAN BASELINE NOTICE: the 0.13.5 implementation handles the known layout
+with the original Module.nfTakeCheatAlert callback pinned. It keeps that
+callback and the Module pointer unchanged. Before runtime or
 panel injection it replaces only the uniquely recognised EM_ASM reporting
 bridge entry with a two-argument function returning zero. Older pages with a
 writable callback retain the empty-callback route. DOM/global checks can still
 queue findings in localStorage.nfq. H-WoW leaves that queue untouched; a future
 page may send persisted findings as p_-prefixed tags if the original reporting
 path runs again. Other telemetry remains separate, and previous reports cannot
-be retracted. Undetected use is not guaranteed. Validation is static/synthetic,
-without current-account injection or gameplay writes. After updating/reloading
+be retracted. Undetected use and compatibility with newer page layouts are
+not guaranteed. Baseline validation was static/synthetic. After updating/reloading
 the extension, fully refresh the game page before opening H-WoW. A pinned hook
 left by an old Firefox context requires a fresh page.
 
-Firefox 109+: download H-WoW-Firefox-0.13.5.zip from
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.5
+Firefox 109+: download H-WoW-Firefox-0.13.5.1.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.5.1
 Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
 and select the ZIP or manifest.json from the extracted folder. Repeat after
 restarting Firefox. A normal permanent Firefox installation requires Mozilla
@@ -36,13 +45,13 @@ Reuse the same Firefox profile. Temporary removal at exit can otherwise erase
 storage. H-WoW already includes a stable add-on ID. Mozilla guidance:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: download and extract H-WoW-Chrome-0.13.5.zip. Open
+Chrome 102+: download and extract H-WoW-Chrome-0.13.5.1.zip. Open
 chrome://extensions, enable Developer mode, click Load unpacked and select
 the extracted folder containing manifest.json. Click Reload on its extension
 card after replacing files during an update.
 
 Before updating, land and disable speed and flight using their buttons, or
-Disable all when available. Hiding or closing the panel in 0.13.5 keeps modes
+Disable all when available. Hiding or closing the panel in 0.13.5.1 keeps modes
 running. After replacing files, reload the extension, fully refresh the game
 tab, then open H-WoW. A pinned hook from the previous Firefox context requires
 a fresh page. A saved installation marker recognises H-WoW's own pinned
@@ -223,29 +232,39 @@ DEVELOPMENT
 
 Run node --test tests/*.test.cjs with Node on PATH.
 Build both packages using Python 3.9+:
-python3 scripts/package.py --output ../release-0.13.5
+python3 scripts/package.py --output ../release-0.13.5.1
 The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
 
 РУССКИЙ
 
+ТОЛЬКО КОСМЕТИЧЕСКИЕ ИЗМЕНЕНИЯ
+
+В этой версии переименованы внутренние функции и добавлена пасхалка в исходниках.
+Игровое поведение осталось на уровне публичной 0.13.5; все прежние функции
+LastHavens сохранены. Новых возможностей совместимости или скрытности нет.
+Последние ограничения ShadoPan здесь не адаптированы. Исправлением текущего
+клиента ShadoPan эта версия не является.
+
 УСТАНОВКА
 
-SHADOPAN: последняя страница закрепляет исходный Module.nfTakeCheatAlert.
-H-WoW сохраняет этот callback и указатель Module. До внедрения runtime и
+SHADOPAN, ОСНОВА 0.13.5: реализация распознаёт известную структуру страницы
+с закреплённым исходным Module.nfTakeCheatAlert. Она сохраняет этот callback
+и указатель Module. До внедрения runtime и
 панели заменяется только однозначно распознанный элемент EM_ASM отправки
 функцией с двумя аргументами и результатом ноль. Прежние страницы с writable-
 callback используют путь с пустым callback. Проверки DOM и глобальных объектов
 всё ещё могут добавлять находки в localStorage.nfq. H-WoW не очищает очередь;
 на будущей странице сохранённые находки могут отправиться с префиксом p_, если
 исходный путь отправки снова заработает. Другая телеметрия остаётся отдельной,
-прежние сообщения не отзываются. Гарантии незаметности нет. Проверка статическая
-и синтетическая, без внедрения на текущем аккаунте и записи игровых значений.
+прежние сообщения не отзываются. Гарантии незаметности или совместимости с
+более новыми структурами страницы нет. Проверка основы была статической
+и синтетической.
 После обновления/перезагрузки расширения полностью обнови игровую страницу
 и затем открой H-WoW. Для закреплённого обработчика прежнего контекста Firefox
 нужна новая страница.
 
-Firefox 109+: скачай H-WoW-Firefox-0.13.5.zip из релиза
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.5
+Firefox 109+: скачай H-WoW-Firefox-0.13.5.1.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.5.1
 Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
 дополнение» и выбери ZIP либо manifest.json из распакованной папки.
 После перезапуска Firefox загрузи дополнение снова.
@@ -257,13 +276,13 @@ extensions.webextensions.keepUuidOnUninstall
 иначе может стереть данные. Постоянный ID дополнения уже указан. Mozilla:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.5.zip. Открой
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.5.1.zip. Открой
 chrome://extensions, включи «Режим разработчика», нажми «Загрузить
 распакованное расширение» и выбери папку с manifest.json.
 После замены файлов нажми обновление на карточке расширения.
 
 Перед обновлением приземлись и выключи скорость и полёт отдельными кнопками
-либо кнопкой «Выключить всё», если она доступна. В версии 0.13.5 скрытие
+либо кнопкой «Выключить всё», если она доступна. В версии 0.13.5.1 скрытие
 и закрытие панели сохраняют работу режимов. После замены файлов перезагрузи
 расширение, полностью обнови игровую вкладку и только затем открой H-WoW.
 Для закреплённого обработчика прежнего контекста Firefox нужна новая страница.

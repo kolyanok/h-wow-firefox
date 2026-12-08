@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.5.1
+
+Experimental naming edition based on the public 0.13.5 release.
+
+- Renamed internal helper/callback functions and added a source-code Easter egg. These are cosmetic changes only; game behavior remains the 0.13.5 baseline.
+- Retained all existing LastHavens features, checks and controls. Browser permissions, stored preferences and minimum browser versions are unchanged.
+- Added no compatibility or stealth functionality. The newest ShadoPan locks are not adapted by this edition; it is not a fix for the current ShadoPan client.
+
+По-русски:
+
+Экспериментальная версия с изменёнными названиями на основе публичной 0.13.5.
+
+- Переименованы внутренние helper/callback функции и добавлена пасхалка в исходниках. Изменения только косметические; игровое поведение осталось на уровне 0.13.5.
+- Сохранены все прежние функции, проверки и управление LastHavens. Разрешения браузера, сохранённые настройки и минимальные версии браузеров не изменились.
+- Новых возможностей совместимости или скрытности нет. Последние ограничения ShadoPan эта версия не адаптирует и исправлением текущего клиента не является.
+
 ## 0.13.5
 
 - Adapted ShadoPan preflight for pages that pin the original `Module.nfTakeCheatAlert` callback and Module pointer. A bounded normalised function-source fingerprint must identify exactly one known EM_ASM reporting bridge in the own `ASM_CONSTS` table. Only that entry is replaced with a two-argument callback returning zero; the original Module callback and pointer are retained. Earlier pages with a writable callback keep the existing route.

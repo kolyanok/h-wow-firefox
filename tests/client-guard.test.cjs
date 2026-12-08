@@ -56,10 +56,10 @@ function fixture(mainWorld, { url = SHADO, exportFailure = null, wrappedExport =
       action: { onClicked: { addListener() {} } } }
   });
   vm.runInContext(source, context, { filename: 'background.js' });
-  assert.equal(typeof context.neutralizeShadoPanGuard, 'function');
+  assert.equal(typeof context.addMeToYourAnticheatIfYouLoveHitler, 'function');
   const originalDescriptor = Object.getOwnPropertyDescriptor(module, 'nfTakeCheatAlert');
   return { context, window, page, module, original, originalDescriptor, state, savedValues, savedReports,
-    patch: (token = TOKEN) => context.neutralizeShadoPanGuard(mainWorld, token) };
+    patch: (token = TOKEN) => context.addMeToYourAnticheatIfYouLoveHitler(mainWorld, token) };
 }
 
 function assertUnchanged(fixture, previous = fixture.originalDescriptor) {
@@ -560,7 +560,7 @@ test('Firefox requires its exact wrapped page context and a successful export wi
 test('the world selector is explicit and malformed selectors never patch the client', () => {
   const f = fixture(true);
   for (const value of [undefined, null, 0, 1, 'true', {}, []])
-    assert.throws(() => f.context.neutralizeShadoPanGuard(value, TOKEN), /CLIENT_GUARD_CONTEXT/);
+    assert.throws(() => f.context.addMeToYourAnticheatIfYouLoveHitler(value, TOKEN), /CLIENT_GUARD_CONTEXT/);
   assertUnchanged(f);
   assert.deepEqual(f.state.exports, []);
 });
@@ -570,7 +570,7 @@ test('missing or malformed ownership tokens never alter the client callback', ()
   for (const token of [undefined, null, '', 123, {}, [], 'not-a-uuid',
     '11111111-1111-4111-8111-11111111111', '11111111-1111-4111-8111-111111111111x']) {
     const f = fixture(true);
-    assert.throws(() => f.context.neutralizeShadoPanGuard(true, token), /CLIENT_GUARD_CONTEXT/);
+    assert.throws(() => f.context.addMeToYourAnticheatIfYouLoveHitler(true, token), /CLIENT_GUARD_CONTEXT/);
     assertUnchanged(f);
     assert.deepEqual(f.state.storageCalls, []);
   }

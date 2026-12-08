@@ -536,7 +536,7 @@ function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false, g
     },
     scripting: { async executeScript(spec) {
       scripts.push(spec);
-      if (spec.func?.name === 'neutralizeShadoPanGuard') {
+      if (spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler') {
         if (guardOptions.throw) throw new Error('Fixture client guard injection rejected');
         if (guardOptions.error) return [{ frameId: 0, error: guardOptions.error }];
         const result = pageContext ? vm.runInContext('(' + spec.func.toString() + ')', pageContext)(...spec.args) :
@@ -622,7 +622,7 @@ for (const chrome of [true, false]) {
   test(`${browser}: ShadoPan guard preparation precedes every dependency and runtime injection`, async () => {
     const fixture = backgroundFixture(chrome);
     await fixture.click(SHADO);
-    const guardIndex = fixture.scripts.findIndex(spec => spec.func?.name === 'neutralizeShadoPanGuard');
+    const guardIndex = fixture.scripts.findIndex(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler');
     assert.equal(guardIndex, 1, 'verify the live URL, then prepare the client');
     const guard = fixture.scripts[guardIndex];
     assert.deepEqual(plain(guard.args), [chrome, GUARD_TOKEN]);
@@ -636,7 +636,7 @@ for (const chrome of [true, false]) {
   test(`${browser}: older ShadoPan clients without the reporting export may still open the panel`, async () => {
     const fixture = backgroundFixture(chrome, SHADO, false, { result: { status: 'absent' } });
     await fixture.click(SHADO);
-    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 1);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').length, 1);
     assert.equal(fixture.scripts.filter(spec => spec.files).length, chrome ? 2 : 1);
     assert.equal(fixture.badges.at(-1).text, '');
   });
@@ -647,7 +647,7 @@ for (const chrome of [true, false]) {
       const fixture = backgroundFixture(chrome, SHADO, false, guardOptions);
       await fixture.click(SHADO);
       assert.equal(fixture.scripts.filter(spec => spec.files).length, 0, JSON.stringify(guardOptions));
-      assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 1);
+      assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').length, 1);
       assert.equal(fixture.badges.at(-1).text, '!');
       assert.match(fixture.titles.at(-1).title, /connect.*ShadoPan/i);
     }
@@ -660,7 +660,7 @@ for (const chrome of [true, false]) {
     assert.equal(fixture.scripts.filter(spec => spec.files).length, 0);
     delete guardOptions.error;
     await fixture.click(SHADO);
-    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 2);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').length, 2);
     assert.equal(fixture.scripts.filter(spec => spec.files).length, chrome ? 2 : 1);
     assert.equal(fixture.badges.at(-1).text, '');
   });
@@ -668,7 +668,7 @@ for (const chrome of [true, false]) {
   test(`${browser}: LastHavens opens without invoking the ShadoPan guard`, async () => {
     const fixture = backgroundFixture(chrome, LAST, false, { throw: true });
     await fixture.click(LAST);
-    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 0);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').length, 0);
     assert.equal(fixture.scripts.filter(spec => spec.files).length, chrome ? 2 : 1);
     assert.equal(fixture.badges.at(-1).text, '');
   });
@@ -681,7 +681,7 @@ test('the private guard token is generated and persisted once, then cached for s
     await fixture.click(SHADO);
     assert.equal(fixture.storage.values[GUARD_TOKEN_KEY], GUARD_TOKEN);
     assert.deepEqual(fixture.tokenState, { reads: 1, writes: 1, uuidCalls: 1 });
-    const guards = fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard');
+    const guards = fixture.scripts.filter(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler');
     assert.equal(guards.length, 2);
     assert.ok(guards.every(spec => spec.args[1] === GUARD_TOKEN));
     const writes = fixture.storage.calls.filter(([method]) => method === 'set');
@@ -694,12 +694,12 @@ test('a valid persisted guard token is reused and a malformed saved token is rep
     const valid = backgroundFixture(chrome, SHADO, false, { initialStorage: { [GUARD_TOKEN_KEY]: OTHER_GUARD_TOKEN } });
     await valid.click(SHADO);
     assert.deepEqual(valid.tokenState, { reads: 1, writes: 0, uuidCalls: 0 });
-    assert.equal(valid.scripts.find(spec => spec.func?.name === 'neutralizeShadoPanGuard').args[1], OTHER_GUARD_TOKEN);
+    assert.equal(valid.scripts.find(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').args[1], OTHER_GUARD_TOKEN);
     const invalid = backgroundFixture(chrome, SHADO, false, { initialStorage: { [GUARD_TOKEN_KEY]: 'malformed-token' } });
     await invalid.click(SHADO);
     assert.deepEqual(invalid.tokenState, { reads: 1, writes: 1, uuidCalls: 1 });
     assert.equal(invalid.storage.values[GUARD_TOKEN_KEY], GUARD_TOKEN);
-    assert.equal(invalid.scripts.find(spec => spec.func?.name === 'neutralizeShadoPanGuard').args[1], GUARD_TOKEN);
+    assert.equal(invalid.scripts.find(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').args[1], GUARD_TOKEN);
   }
 });
 
@@ -708,14 +708,14 @@ test('private token storage failures prevent guard and runtime injection, and re
     const options = { [failure]: true };
     const fixture = backgroundFixture(chrome, SHADO, false, options);
     await fixture.click(SHADO);
-    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 0);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').length, 0);
     assert.equal(fixture.scripts.filter(spec => spec.files).length, 0);
     assert.equal(Object.hasOwn(fixture.storage.values, GUARD_TOKEN_KEY), false);
     assert.equal(fixture.badges.at(-1).text, '!');
     assert.match(fixture.titles.at(-1).title, /connect.*ShadoPan/i);
     options[failure] = false;
     await fixture.click(SHADO);
-    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 1);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').length, 1);
     assert.equal(fixture.executedFiles.length, chrome ? 2 : 1);
     assert.equal(fixture.storage.values[GUARD_TOKEN_KEY], GUARD_TOKEN);
     assert.equal(fixture.tokenState.reads, 2);
@@ -739,7 +739,7 @@ test('a restarted background worker reuses its persisted token to accept the alr
     assert.equal(restarted.page.Module.nfTakeCheatAlert, callback);
     assert.equal(restarted.executedFiles.length, chrome ? 2 : 1);
     assert.equal(restarted.badges.at(-1).text, '');
-    assert.equal(restarted.scripts.find(spec => spec.func?.name === 'neutralizeShadoPanGuard').args[1], GUARD_TOKEN);
+    assert.equal(restarted.scripts.find(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').args[1], GUARD_TOKEN);
   }
 });
 
@@ -760,7 +760,7 @@ test('Chrome and Firefox pin every remaining injection to the document that pass
     const fixture = backgroundFixture(chrome, SHADO, false,
       { guardDocumentId: guardedId, secondaryDocumentId: secondaryId });
     await fixture.click(SHADO);
-    const guard = fixture.scripts.find(spec => spec.func?.name === 'neutralizeShadoPanGuard');
+    const guard = fixture.scripts.find(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler');
     assert.deepEqual(plain(guard.target), { tabId: 7, frameIds: [0] }, 'guard still targets the verified top frame');
     const files = fixture.scripts.filter(spec => spec.files);
     assert.equal(files.length, chrome ? 2 : 1);
@@ -803,7 +803,7 @@ test('a detached guarded document blocks execution rather than following navigat
     options.detachedDocument = false;
     options.guardDocumentId = newId;
     await fixture.click(SHADO);
-    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 2);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'addMeToYourAnticheatIfYouLoveHitler').length, 2);
     assert.equal(fixture.executedFiles.length, chrome ? 2 : 1);
     for (const spec of fixture.executedFiles)
       assert.deepEqual(plain(spec.target), { tabId: 7, documentIds: [newId] });

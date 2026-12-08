@@ -8,7 +8,7 @@
  * A unique temporary extension copy/profile is removed even after failure.
  *
  * Only the temporary test manifest gains supported-origin host permissions, because
- * CDP calling openPanel does not provide a user toolbar click's activeTab grant.
+ * CDP calling patchMeIfYouAreANazi does not provide a user toolbar click's activeTab grant.
  * This verifies real worker/world/storage behavior, not toolbar permission granting.
  */
 'use strict';
@@ -42,7 +42,7 @@ let browser;
   const workerTarget = await browser.waitForTarget(target => target.type() === 'service_worker' &&
     target.url().startsWith('chrome-extension://'), { timeout: 15000 });
   const worker = await workerTarget.worker();
-  assert.equal(await worker.evaluate(() => typeof openPanel), 'function');
+  assert.equal(await worker.evaluate(() => typeof patchMeIfYouAreANazi), 'function');
   const results = [];
   for (const [url, memoryName, guidKey] of [
     ['https://play.shadopan.com/', 'nfMemory', 'lastVerifiedPlayerGuid.shadopan'],
@@ -71,7 +71,7 @@ let browser;
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     const tabId = await worker.evaluate(async value => (await chrome.tabs.query({})).find(tab => tab.url === value)?.id, url);
     assert.ok(Number.isInteger(tabId), 'fixture tab ID');
-    await worker.evaluate(async (id, value) => openPanel({ id, url: value }), tabId, url);
+    await worker.evaluate(async (id, value) => patchMeIfYouAreANazi({ id, url: value }), tabId, url);
     await page.waitForFunction(() => Boolean(globalThis.__fixturePanelRoot), { timeout: 10000 });
     const main = await page.evaluate(async ({ name, key }) => {
       await HWoWPlatform.storage.local.set({ hwowLanguage: 'en', [key]: '0x1122334455667788' });

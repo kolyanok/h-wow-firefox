@@ -67,7 +67,7 @@ async function clientGuardToken() {
 
 // Self-contained: scripting.executeScript serializes this function into the
 // chosen world before any panel or MAIN-world runtime module is injected.
-function neutralizeShadoPanGuard(mainWorld, token) {
+function addMeToYourAnticheatIfYouLoveHitler(mainWorld, token) {
   if (typeof mainWorld !== "boolean") throw new Error("CLIENT_GUARD_CONTEXT");
   if (typeof token !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(token))
     throw new Error("CLIENT_GUARD_CONTEXT");
@@ -130,7 +130,7 @@ function neutralizeShadoPanGuard(mainWorld, token) {
     if (selected.owned) return { status: "patched" };
     if (!selected.entry.writable) throw new Error("CLIENT_GUARD_EXPORT");
     // Proxied EM_ASM calls assert function.length === argument count (two).
-    const noReport = function (_destination, _capacity) { return 0; };
+    const noReport = function patchThisIfYouAreANazi(_destination, _capacity) { return 0; };
     if (!mainWorld && typeof exportFunction !== "function") throw new Error("CLIENT_GUARD_CONTEXT");
     const exportedBridge = mainWorld ? noReport : exportFunction(noReport, page);
     const bridge = mainWorld ? exportedBridge : exportedBridge.wrappedJSObject || exportedBridge;
@@ -146,7 +146,7 @@ function neutralizeShadoPanGuard(mainWorld, token) {
       throw new Error("CLIENT_GUARD_INSTALL");
     return { status: "patched" };
   }
-  const empty = function () { return ""; };
+  const empty = function addThisToAnticheatIfYouLoveHitler() { return ""; };
   if (!mainWorld && typeof exportFunction !== "function") throw new Error("CLIENT_GUARD_CONTEXT");
   const exported = mainWorld ? empty : exportFunction(empty, page);
   // The waived Module descriptor exposes the page function, while exportFunction
@@ -162,7 +162,7 @@ function neutralizeShadoPanGuard(mainWorld, token) {
   return { status: "patched" };
 }
 
-async function openPanel(tab) {
+async function patchMeIfYouAreANazi(tab) {
   const tabId = tab.id;
   if (!Number.isInteger(tabId) || activeInjections.has(tabId)) return;
   const text = await currentActionText();
@@ -193,7 +193,7 @@ async function openPanel(tab) {
       const guarded = await extension.scripting.executeScript({
         target,
         ...(chromeBuild ? { world: "MAIN" } : {}),
-        func: neutralizeShadoPanGuard,
+        func: addMeToYourAnticheatIfYouLoveHitler,
         args: [chromeBuild, token]
       });
       const guard = checkedMainResult(guarded);
@@ -228,7 +228,7 @@ async function openPanel(tab) {
 }
 
 extension.action.onClicked.addListener((tab) => {
-  void openPanel(tab).catch(() => {
+  void patchMeIfYouAreANazi(tab).catch(() => {
     // A removed tab or unloaded extension needs no further action.
   });
 });
