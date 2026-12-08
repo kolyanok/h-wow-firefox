@@ -58,7 +58,7 @@
   minimize.setAttribute('aria-label', 'Свернуть панель'); minimize.title = 'Свернуть панель';
   const close = el('button', '×', header, 'window-control close');
   close.setAttribute('aria-label', 'Скрыть панель'); close.title = 'Скрыть панель';
-  el('div', `${site.title} / 0.13.4`, panel, 'tag');
+  el('div', `${site.title} / 0.13.5`, panel, 'tag');
   const buildStatus = el('p', 'Сборка клиента: определяю…', panel, 'hint');
   const compatibilityStatus = el('p', 'Автопроверка совместимости — после поиска персонажа.', panel, 'hint');
   const status = el('p', 'Проверь доступ к памяти открытого клиента.', panel); status.id = 'status'; status.setAttribute('role', 'status');

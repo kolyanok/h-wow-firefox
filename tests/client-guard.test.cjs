@@ -10,7 +10,7 @@ const SHADO = 'https://play.shadopan.com/';
 const TOKEN = '11111111-1111-4111-8111-111111111111';
 const OTHER_TOKEN = '22222222-2222-4222-8222-222222222222';
 
-function fixture(mainWorld, { url = SHADO, exportFailure = null, wrappedExport = false } = {}) {
+function fixture(mainWorld, { url = SHADO, exportFailure = null, wrappedExport = false, lockedExportLength = false } = {}) {
   const page = {};
   const window = mainWorld ? page : { wrappedJSObject: page };
   const state = { originalCalls: [], exports: [], storageCalls: [] };
@@ -43,6 +43,7 @@ function fixture(mainWorld, { url = SHADO, exportFailure = null, wrappedExport =
       assert.equal(target, page, 'Firefox exports into the exact wrapped page window');
       if (exportFailure) throw exportFailure;
       const pageFunction = function (...args) { return Reflect.apply(callback, this, args); };
+      if (lockedExportLength) Object.defineProperty(pageFunction, 'length', { value: 0, configurable: false });
       const exported = wrappedExport ? function (...args) { return Reflect.apply(pageFunction, this, args); } : pageFunction;
       if (wrappedExport) {
         Object.defineProperty(exported, 'wrappedJSObject', { value: pageFunction });
@@ -87,6 +88,214 @@ function installReportingPipeline(fixture) {
     return 'fixture alert';
   };
   return { state, memory };
+}
+
+// A minimal executable bridge fixture, independent of the downloaded client.
+// Its complete native function source is the shape the narrow matcher accepts.
+const REPORT_BRIDGE_SOURCE = `($0, $1) => {
+  try {
+    if (typeof Module === "undefined" || typeof Module.nfTakeCheatAlert !== "function") return 0;
+    var s = String(Module.nfTakeCheatAlert() || "");
+    if (!s) return 0;
+    if (s.length > $1 - 1) s = s.slice(0, $1 - 1);
+    stringToUTF8(s, Number($0), $1);
+    return s.length;
+  } catch (e) {
+    return 0;
+  }
+}`;
+const REPORT_ENTRY = '26477449';
+const OTHER_ENTRY = '100';
+
+function lateFixture(mainWorld, options = {}) {
+  const f = fixture(mainWorld, { wrappedExport: !mainWorld, ...options });
+  Object.defineProperty(f.module, 'nfTakeCheatAlert', {
+    value: f.original, writable: false, configurable: false, enumerable: true
+  });
+  const bytes = new Uint8Array(256).fill(0x5a);
+  const state = { utf8Writes: [], otherCalls: 0 };
+  f.context.Module = f.module;
+  f.context.stringToUTF8 = (text, destination, capacity) => {
+    state.utf8Writes.push({ text, destination, capacity });
+    const encoded = new TextEncoder().encode(text).slice(0, capacity - 1);
+    bytes.set(encoded, destination);
+    bytes[destination + encoded.length] = 0;
+  };
+  const table = Object.create(null);
+  const report = vm.runInContext('(' + REPORT_BRIDGE_SOURCE + ')', f.context);
+  const other = function (_destination, _capacity) { state.otherCalls++; return 17; };
+  Object.defineProperty(table, REPORT_ENTRY, {
+    value: report, writable: true, configurable: true, enumerable: false
+  });
+  table[OTHER_ENTRY] = other;
+  f.page.ASM_CONSTS = table;
+  return { ...f, table, report, bytes, late: state };
+}
+
+function assertLateUnchanged(f, tableDescriptors) {
+  assert.deepEqual(Object.getOwnPropertyDescriptor(f.module, 'nfTakeCheatAlert'), {
+    value: f.original, writable: false, configurable: false, enumerable: true
+  });
+  assert.deepEqual(Object.getOwnPropertyDescriptors(f.table), tableDescriptors);
+  assert.equal(f.page.Module, f.module);
+  assert.deepEqual(f.state.originalCalls, []);
+  assert.deepEqual(f.state.storageCalls, []);
+  assert.equal(f.savedValues.get('nfq'), f.savedReports);
+  assert.deepEqual(f.late.utf8Writes, []);
+  assert.equal(f.late.otherCalls, 0);
+}
+
+for (const mainWorld of [true, false]) {
+  const world = mainWorld ? 'Chrome MAIN' : 'Firefox wrapped';
+  test(`${world}: late dispatch patch returns zero with arity two while preserving the original client callback`, () => {
+    const control = lateFixture(mainWorld);
+    const controlBytes = control.bytes.slice();
+    assert.ok(control.table[REPORT_ENTRY](16, 64) > 0);
+    assert.equal(control.state.originalCalls.length, 1);
+    assert.equal(control.late.utf8Writes.length, 1);
+    assert.notDeepEqual(control.bytes, controlBytes, 'the unpatched control actually writes a report buffer');
+
+    const f = lateFixture(mainWorld);
+    const moduleBefore = Object.getOwnPropertyDescriptors(f.module);
+    const otherBefore = Object.getOwnPropertyDescriptor(f.table, OTHER_ENTRY);
+    const bytesBefore = f.bytes.slice();
+    const keysBefore = Reflect.ownKeys(f.table);
+    assert.equal(f.patch().status, 'patched');
+    const descriptor = Object.getOwnPropertyDescriptor(f.table, REPORT_ENTRY);
+    assert.notEqual(descriptor.value, f.report);
+    assert.equal(descriptor.writable, false);
+    assert.equal(descriptor.configurable, false);
+    assert.equal(descriptor.enumerable, false);
+    assert.equal(descriptor.value.length, 2, 'Firefox exported rest wrappers must be given the dispatcher arity');
+    assert.equal(descriptor.value(16, 64), 0);
+    assert.equal(descriptor.value(128, 8), 0);
+    assert.deepEqual(Object.getOwnPropertyDescriptor(descriptor.value, '_report_' + TOKEN), {
+      value: true, writable: false, enumerable: false, configurable: false
+    });
+    assert.deepEqual(Object.getOwnPropertyDescriptors(f.module), moduleBefore);
+    assert.deepEqual(Object.getOwnPropertyDescriptor(f.table, OTHER_ENTRY), otherBefore);
+    assert.deepEqual(Reflect.ownKeys(f.table), keysBefore);
+    assert.deepEqual(f.bytes, bytesBefore);
+    assert.deepEqual(f.late.utf8Writes, []);
+    assert.equal(f.late.otherCalls, 0);
+    assert.deepEqual(f.state.originalCalls, []);
+    const identityAlarms = [];
+    if (f.module.nfTakeCheatAlert !== f.original) identityAlarms.push('alert_hook');
+    assert.deepEqual(identityAlarms, [], 'the modeled original-callback identity check stays satisfied');
+    assert.deepEqual(f.state.storageCalls, []);
+    assert.equal(f.savedValues.get('nfq'), f.savedReports);
+  });
+
+  test(`${world}: an owned late dispatch entry survives reopen and a different token cannot claim it`, () => {
+    const f = lateFixture(mainWorld);
+    f.patch();
+    const installed = f.table[REPORT_ENTRY];
+    const exportCount = f.state.exports.length;
+    assert.equal(f.patch().status, 'patched');
+    assert.equal(f.table[REPORT_ENTRY], installed);
+    assert.equal(f.state.exports.length, exportCount);
+    assert.throws(() => f.patch(OTHER_TOKEN), /CLIENT_GUARD_EXPORT/);
+    assert.equal(f.table[REPORT_ENTRY], installed);
+    assert.equal(installed(16, 64), 0);
+    assert.equal(Reflect.set(f.table, REPORT_ENTRY, f.report), false);
+    assert.deepEqual(f.state.originalCalls, []);
+  });
+
+  test(`${world}: late bridge matching uses native Function.toString without invoking entries or their toString properties`, () => {
+    const f = lateFixture(mainWorld);
+    let toStringGets = 0;
+    Object.defineProperty(f.report, 'toString', { get() { toStringGets++; throw new Error('custom toString must not run'); } });
+    assert.equal(f.patch().status, 'patched');
+    assert.equal(toStringGets, 0);
+    assert.deepEqual(f.state.originalCalls, []);
+    assert.deepEqual(f.late.utf8Writes, []);
+
+    const spoof = lateFixture(mainWorld);
+    const unknown = function (_destination, _capacity) { throw new Error('must not execute unknown entries'); };
+    Object.defineProperty(unknown, 'toString', { get() { toStringGets++; return () => REPORT_BRIDGE_SOURCE; } });
+    Object.defineProperty(spoof.table, REPORT_ENTRY, { value: unknown, writable: true, configurable: true });
+    const before = Object.getOwnPropertyDescriptors(spoof.table);
+    assert.throws(spoof.patch, /CLIENT_GUARD_EXPORT/);
+    assert.equal(toStringGets, 0);
+    assertLateUnchanged(spoof, before);
+  });
+
+  test(`${world}: missing, unknown, ambiguous, or already-readonly late bridges fail without mutation`, () => {
+    for (const kind of ['missing', 'unknown', 'ambiguous', 'readonly']) {
+      const f = lateFixture(mainWorld);
+      if (kind === 'missing') delete f.table[REPORT_ENTRY];
+      if (kind === 'unknown') Object.defineProperty(f.table, REPORT_ENTRY, {
+        value: vm.runInContext('(' + REPORT_BRIDGE_SOURCE.replace('var s', 'let s') + ')', f.context),
+        writable: true, configurable: true
+      });
+      if (kind === 'ambiguous') f.table['200'] = vm.runInContext('(' + REPORT_BRIDGE_SOURCE + ')', f.context);
+      if (kind === 'readonly') Object.defineProperty(f.table, REPORT_ENTRY, { writable: false, configurable: false });
+      const before = Object.getOwnPropertyDescriptors(f.table);
+      assert.throws(f.patch, /CLIENT_GUARD_EXPORT/);
+      assertLateUnchanged(f, before);
+    }
+  });
+
+  test(`${world}: inherited or accessor late tables, entries, and arities are never invoked`, () => {
+    for (const kind of ['table-getter', 'table-inherited', 'entry-getter', 'entry-inherited', 'arity-getter']) {
+      const f = lateFixture(mainWorld);
+      let gets = 0;
+      if (kind === 'table-getter') Object.defineProperty(f.page, 'ASM_CONSTS', {
+        get() { gets++; return f.table; }, configurable: true
+      });
+      if (kind === 'table-inherited') {
+        delete f.page.ASM_CONSTS;
+        Object.setPrototypeOf(f.page, { ASM_CONSTS: f.table });
+      }
+      if (kind === 'entry-getter') Object.defineProperty(f.table, REPORT_ENTRY, {
+        get() { gets++; return f.report; }, configurable: true
+      });
+      if (kind === 'entry-inherited') {
+        delete f.table[REPORT_ENTRY];
+        Object.setPrototypeOf(f.table, { [REPORT_ENTRY]: f.report });
+      }
+      if (kind === 'arity-getter') Object.defineProperty(f.report, 'length', {
+        get() { gets++; return 2; }, configurable: true
+      });
+      const before = Object.getOwnPropertyDescriptors(f.table);
+      assert.throws(f.patch, /CLIENT_GUARD_EXPORT/);
+      assert.equal(gets, 0);
+      assertLateUnchanged(f, before);
+    }
+  });
+
+  test(`${world}: late table scanning is bounded to 512 own keys`, () => {
+    const allowed = lateFixture(mainWorld);
+    for (let index = 0; index < 510; index++) allowed.table[String(1000 + index)] = function (_a, _b) { return 1; };
+    assert.equal(Reflect.ownKeys(allowed.table).length, 512);
+    assert.equal(allowed.patch().status, 'patched');
+    const oversized = lateFixture(mainWorld);
+    for (let index = 0; index < 511; index++) oversized.table[String(1000 + index)] = function (_a, _b) { return 1; };
+    const before = Object.getOwnPropertyDescriptors(oversized.table);
+    assert.equal(Reflect.ownKeys(oversized.table).length, 513);
+    assert.throws(oversized.patch, /CLIENT_GUARD_EXPORT/);
+    assertLateUnchanged(oversized, before);
+  });
+
+  test(`${world}: only unsigned numeric table indices are eligible for a late report bridge`, () => {
+    for (const key of ['name', '-1', '026477449', '4294967296']) {
+      const f = lateFixture(mainWorld);
+      delete f.table[REPORT_ENTRY];
+      f.table[key] = f.report;
+      const before = Object.getOwnPropertyDescriptors(f.table);
+      assert.throws(f.patch, /CLIENT_GUARD_EXPORT/);
+      assertLateUnchanged(f, before);
+    }
+  });
+}
+
+for (const options of [{ exportFailure: new Error('late export denied') }, { lockedExportLength: true }]) {
+  test(`Firefox late export or arity failure leaves the original dispatcher table intact (${options.lockedExportLength ? 'locked arity' : 'export error'})`, () => {
+    const f = lateFixture(false, options);
+    const before = Object.getOwnPropertyDescriptors(f.table);
+    assert.throws(f.patch, /late export denied|redefine property|CLIENT_GUARD_/);
+    assertLateUnchanged(f, before);
+  });
 }
 
 for (const mainWorld of [true, false]) {

@@ -13,7 +13,7 @@ const actionText = Object.freeze({
     unsupported: "Открой https://lasthavens.com/play или https://play.shadopan.com/ и нажми H-WoW ещё раз.",
     opening: "H-WoW: открываю панель…",
     changed: "Страница сменилась. Открой вкладку LastHavens или ShadoPan и повтори.",
-    guardFailed: "Не удалось подготовить текущий клиент ShadoPan. Дождись загрузки игры и повтори.",
+    guardFailed: "Не удалось подключить H-WoW к ShadoPan. Проверь загрузку игры и актуальность расширения.",
     failed: "Не удалось открыть панель. Выбери вкладку игры и нажми H-WoW ещё раз."
   }),
   en: Object.freeze({
@@ -21,7 +21,7 @@ const actionText = Object.freeze({
     unsupported: "Open https://lasthavens.com/play or https://play.shadopan.com/ and click H-WoW again.",
     opening: "H-WoW: opening the panel…",
     changed: "The page changed. Open a LastHavens or ShadoPan game tab and try again.",
-    guardFailed: "Could not prepare the current ShadoPan client. Wait for the game to load and retry.",
+    guardFailed: "Could not connect H-WoW to ShadoPan. Check that the game has loaded and the extension is up to date.",
     failed: "Could not open the panel. Select the game tab and click H-WoW again."
   })
 });
@@ -93,7 +93,58 @@ function neutralizeShadoPanGuard(mainWorld, token) {
     const owned = Object.getOwnPropertyDescriptor(descriptor.value, marker);
     if (!descriptor.configurable && owned && Object.hasOwn(owned, "value") && owned.value === true)
       return { status: "patched" };
-    throw new Error("CLIENT_GUARD_EXPORT");
+    // Recent pages fix the original callback before extension activation. The
+    // classic Emscripten dispatcher still looks up this separate table per call.
+    // Identify only the known reporting bridge; do not invoke page functions.
+    const tableDescriptor = Object.getOwnPropertyDescriptor(page, "ASM_CONSTS");
+    const table = tableDescriptor && Object.hasOwn(tableDescriptor, "value") ? tableDescriptor.value : null;
+    if (!table || typeof table !== "object") throw new Error("CLIENT_GUARD_EXPORT");
+    const keys = Reflect.ownKeys(table);
+    if (keys.length > 512) throw new Error("CLIENT_GUARD_EXPORT");
+    const matches = [];
+    for (const key of keys) {
+      if (typeof key !== "string" || !/^(?:0|[1-9][0-9]{0,9})$/.test(key) || Number(key) > 0xffffffff) continue;
+      const entry = Object.getOwnPropertyDescriptor(table, key);
+      if (!entry || !Object.hasOwn(entry, "value") || typeof entry.value !== "function") continue;
+      const arity = Object.getOwnPropertyDescriptor(entry.value, "length");
+      if (!arity || !Object.hasOwn(arity, "value") || arity.value !== 2) continue;
+      const installedMarker = Object.getOwnPropertyDescriptor(entry.value, marker);
+      if (!entry.writable && !entry.configurable && installedMarker &&
+          Object.hasOwn(installedMarker, "value") && installedMarker.value === true) {
+        matches.push({ key, entry, owned: true });
+        continue;
+      }
+      const source = Function.prototype.toString.call(entry.value);
+      if (source.length > 2048) continue;
+      const normalized = source.replace(/\s+/g, "");
+      if (normalized.length !== 253) continue;
+      // FNV-1a identifies the current bridge source, not a build hash or an
+      // authentication boundary. Unknown or ambiguous loader code fails closed.
+      let fingerprint = 0xcbf29ce484222325n;
+      for (let i = 0; i < normalized.length; i++)
+        fingerprint = ((fingerprint ^ BigInt(normalized.charCodeAt(i))) * 0x100000001b3n) & 0xffffffffffffffffn;
+      if (fingerprint === 0xb578eecdcae26d35n) matches.push({ key, entry, owned: false });
+    }
+    if (matches.length !== 1) throw new Error("CLIENT_GUARD_EXPORT");
+    const selected = matches[0];
+    if (selected.owned) return { status: "patched" };
+    if (!selected.entry.writable) throw new Error("CLIENT_GUARD_EXPORT");
+    // Proxied EM_ASM calls assert function.length === argument count (two).
+    const noReport = function (_destination, _capacity) { return 0; };
+    if (!mainWorld && typeof exportFunction !== "function") throw new Error("CLIENT_GUARD_CONTEXT");
+    const exportedBridge = mainWorld ? noReport : exportFunction(noReport, page);
+    const bridge = mainWorld ? exportedBridge : exportedBridge.wrappedJSObject || exportedBridge;
+    Object.defineProperty(bridge, "length", { value: 2, writable: false, configurable: false });
+    Object.defineProperty(bridge, marker, { value: true });
+    const bridgeArity = Object.getOwnPropertyDescriptor(bridge, "length");
+    if (!bridgeArity || bridgeArity.value !== 2) throw new Error("CLIENT_GUARD_INSTALL");
+    Object.defineProperty(table, selected.key, {
+      value: bridge, writable: false, configurable: false, enumerable: selected.entry.enumerable
+    });
+    const installedBridge = Object.getOwnPropertyDescriptor(table, selected.key);
+    if (!installedBridge || installedBridge.value !== bridge || installedBridge.writable || installedBridge.configurable)
+      throw new Error("CLIENT_GUARD_INSTALL");
+    return { status: "patched" };
   }
   const empty = function () { return ""; };
   if (!mainWorld && typeof exportFunction !== "function") throw new Error("CLIENT_GUARD_CONTEXT");

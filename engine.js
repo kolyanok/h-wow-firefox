@@ -9,6 +9,8 @@
   if (globalThis.HWoWMemory) return;
 
   const bufferGetter = Object.getOwnPropertyDescriptor(WebAssembly.Memory.prototype, 'buffer').get;
+  const functionToString = Function.prototype.toString;
+  const reflectApply = Reflect.apply;
   const near = (a, b) => Number.isFinite(a) && Math.abs(a - b) < 0.003;
   const hex = n => `0x${n.toString(16)}`;
   const pause = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -20,9 +22,8 @@
     if (!site) throw new Error('Открой поддерживаемую страницу игры.');
     const descriptor = Object.getOwnPropertyDescriptor(page, site.memoryName);
     if (descriptor && Object.hasOwn(descriptor, 'value') && descriptor.value) return descriptor.value;
-    // The classic ShadoPan script retains its own wasmMemory data property even
-    // when Module memory exports are removed or replaced with accessor traps.
-    // Inspect descriptors only; the intrinsic below still validates the memory.
+    // Prefer existing ShadoPan data exports. Module accessors may be reporting
+    // traps and are never called; the intrinsic below still validates the memory.
     if (site.id === 'shadopan') {
       const globalMemory = Object.getOwnPropertyDescriptor(page, 'wasmMemory');
       if (globalMemory && Object.hasOwn(globalMemory, 'value') && globalMemory.value)
@@ -33,6 +34,19 @@
         const memoryDescriptor = Object.getOwnPropertyDescriptor(module, 'wasmMemory');
         if (memoryDescriptor && Object.hasOwn(memoryDescriptor, 'value') && memoryDescriptor.value)
           return memoryDescriptor.value;
+      }
+      // The current loader uses this exact closure getter for its global memory.
+      // This narrowly recognized page function is called once per read; unknown
+      // accessors are left alone, and the returned value still needs a native brand.
+      if (globalMemory && globalMemory.configurable === false && globalMemory.enumerable === false &&
+          typeof globalMemory.get === 'function' && typeof globalMemory.set === 'function') {
+        try {
+          const source = reflectApply(functionToString, globalMemory.get, []).replace(/\s/g, '');
+          if (source === 'get(){returnv;}') {
+            const memory = reflectApply(globalMemory.get, page, []);
+            if (memory) return memory;
+          }
+        } catch (_) { /* An unavailable closure does not provide a memory export. */ }
       }
     }
     throw new Error('Память игры пока не найдена. Дождись загрузки игрового мира.');
@@ -97,7 +111,7 @@
       const memory = this.provider();
       const buffer = getBuffer(memory);
       this.memory = memory;
-      this.report = { version: '0.13.4', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
+      this.report = { version: '0.13.5', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
         shared: typeof SharedArrayBuffer !== 'undefined' &&
           Object.prototype.toString.call(buffer) === '[object SharedArrayBuffer]',
         speedCandidates: [], guidMatches: [], descriptorCandidates: [], complete: false };

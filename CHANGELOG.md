@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.5
+
+- Adapted ShadoPan preflight for pages that pin the original `Module.nfTakeCheatAlert` callback and Module pointer. A bounded normalised function-source fingerprint must identify exactly one known EM_ASM reporting bridge in the own `ASM_CONSTS` table. Only that entry is replaced with a two-argument callback returning zero; the original Module callback and pointer are retained. Earlier pages with a writable callback keep the existing route.
+- A saved installation marker recognises H-WoW's own pinned bridge when reopening. Unknown, ambiguous or unmodifiable bridge entries stop injection before the panel. The failure message asks you to check that the game has loaded and the extension is up to date; it also covers storage/unloaded-page errors and does not diagnose a single cause.
+- Memory access first tries own data properties in order: `nfMemory`, global `wasmMemory`, then `Module.wasmMemory`. After these paths, narrow recognition permits the current non-configurable/non-enumerable global getter with exact normalised source `get(){returnv;}` and a function setter. Only that getter may be invoked, followed by the native WebAssembly.Memory type check; Module getters remain uncalled. LastHavens ownership and layout checks are unchanged.
+- DOM/global detection, persisted `localStorage.nfq` findings and other telemetry remain outside this change. The queue is not cleared and may be reported later through the original path. No broad undetectability claim is made. Validation is static and synthetic, without current-account injection or gameplay writes.
+- Browser permissions, minimum versions and saved catalog format are unchanged. Reload the extension and fully refresh the game page before opening H-WoW; a pinned hook from an old Firefox extension context requires a fresh page.
+
+По-русски:
+
+- Проверка ShadoPan до внедрения адаптирована к страницам с закреплёнными исходным callback `Module.nfTakeCheatAlert` и указателем Module. Ограниченная проверка нормализованного исходника функции должна однозначно распознать известный EM_ASM bridge отправки в собственной таблице `ASM_CONSTS`. Только этот элемент заменяется callback с двумя аргументами и результатом ноль; исходный callback Module и указатель сохраняются. Прежние страницы с writable-callback используют существующий путь.
+- Сохранённая метка установки позволяет узнать собственный закреплённый bridge при повторном открытии. Неизвестный, неоднозначный или недоступный для изменения элемент останавливает внедрение до панели. Сообщение предлагает проверить загрузку игры и актуальность расширения; оно также покрывает ошибки хранилища/незагруженной страницы и не определяет единственную причину.
+- Сначала проверяются собственные свойства данных в порядке `nfMemory`, глобального `wasmMemory` и `Module.wasmMemory`. После этих путей допускается узкое распознавание текущего non-configurable/non-enumerable геттера с точным нормализованным исходником `get(){returnv;}` и setter-функцией. Вызывается только этот геттер с последующей нативной проверкой типа WebAssembly.Memory; геттеры Module не вызываются. Проверки владения и структуры LastHavens не изменились.
+- Проверки DOM/глобальных объектов, сохранённые находки `localStorage.nfq` и другая телеметрия не затрагиваются. Очередь не очищается и позднее может отправиться через исходный путь. Общая незаметность не заявляется. Проверка статическая и синтетическая, без внедрения на текущем аккаунте и записи игровых значений.
+- Разрешения, минимальные версии браузеров и формат каталога не изменились. Перезагрузи расширение и полностью обнови игровую страницу до открытия H-WoW; закреплённому обработчику прежнего контекста Firefox нужна новая страница.
+
 ## 0.13.4
 
 - ShadoPan now reads own memory data properties in order: legacy `window.nfMemory`, classic-script `window.wasmMemory`, then `Module.wasmMemory`. This avoids Module memory getter traps while retaining native memory-type and character-ownership checks.

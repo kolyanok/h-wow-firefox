@@ -649,7 +649,7 @@ for (const chrome of [true, false]) {
       assert.equal(fixture.scripts.filter(spec => spec.files).length, 0, JSON.stringify(guardOptions));
       assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 1);
       assert.equal(fixture.badges.at(-1).text, '!');
-      assert.match(fixture.titles.at(-1).title, /prepare.*ShadoPan/i);
+      assert.match(fixture.titles.at(-1).title, /connect.*ShadoPan/i);
     }
   });
 
@@ -712,7 +712,7 @@ test('private token storage failures prevent guard and runtime injection, and re
     assert.equal(fixture.scripts.filter(spec => spec.files).length, 0);
     assert.equal(Object.hasOwn(fixture.storage.values, GUARD_TOKEN_KEY), false);
     assert.equal(fixture.badges.at(-1).text, '!');
-    assert.match(fixture.titles.at(-1).title, /prepare.*ShadoPan/i);
+    assert.match(fixture.titles.at(-1).title, /connect.*ShadoPan/i);
     options[failure] = false;
     await fixture.click(SHADO);
     assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 1);
