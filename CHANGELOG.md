@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.13.3
+
+- Before any H-WoW runtime or panel injection on the exact ShadoPan HTTPS game page, replace the known own writable `Module.nfTakeCheatAlert` reporting function with a callback returning an empty string. The Module object and property descriptor flags are retained; Firefox uses an exported callback without a named page global.
+- Older clients without that export continue normally. Missing Module, accessor/read-only properties and malformed exports stop runtime injection and show an extension error badge.
+- The lexical detector can still queue findings locally, but the replaced callback no longer drains or reports them. Other detection/telemetry and already-sent reports are unaffected; undetected use is not guaranteed.
+- Retained the ShadoPan compatibility fixes from 0.13.2. Refresh the game page after updating or reloading the extension before reopening H-WoW, including to clear callbacks from a previous Firefox context. No live-account testing is claimed.
+
+По-русски:
+
+- Перед внедрением runtime и панели H-WoW на точной HTTPS-странице ShadoPan известная собственная writable-функция `Module.nfTakeCheatAlert` заменяется callback с результатом в виде пустой строки. Объект Module и флаги дескриптора свойства сохраняются; Firefox использует экспортированный callback без именованного глобального свойства страницы.
+- Старые клиенты без этого экспорта продолжают работу. Отсутствующий Module, accessor/read-only свойства и некорректные экспорты останавливают внедрение runtime и показывают ошибку на значке расширения.
+- Лексический детектор может продолжать добавлять находки в локальную очередь, но заменённый callback больше не забирает и не отправляет их. Другие проверки/телеметрия и ранее отправленные сообщения не затрагиваются; гарантии незаметности нет.
+- Сохранены исправления совместимости ShadoPan из 0.13.2. После обновления или перезагрузки расширения обнови игровую страницу и затем открой H-WoW, в том числе для удаления callbacks прежнего контекста Firefox. Проверка на живом аккаунте не заявляется.
+
 ## 0.13.2
 
 - Fixed ShadoPan build identification for short hexadecimal IDs, including `3bc3d80ed`. One shared per-profile validator is used by detection, diagnostics, speed, flight and teleport; ShadoPan accepts 6–64 characters and LastHavens retains 10–64.

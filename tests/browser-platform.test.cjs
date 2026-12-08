@@ -391,10 +391,12 @@ for (const mode of ['MAIN', 'Firefox wrapped']) {
   });
 }
 
-function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false) {
+function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false, guardOptions = {}) {
   const scripts = [];
   const imports = [];
   const badges = [];
+  const titles = [];
+  const executedFiles = [];
   const storage = storageFixture({ hwowLanguage: 'en' });
   let clicked;
   const extension = {
@@ -405,11 +407,23 @@ function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false) {
     action: {
       onClicked: { addListener(listener) { clicked = listener; } },
       async setBadgeText(value) { badges.push(value); },
-      async setBadgeBackgroundColor() {}, async setTitle() {}
+      async setBadgeBackgroundColor() {}, async setTitle(value) { titles.push(value); }
     },
     scripting: { async executeScript(spec) {
       scripts.push(spec);
+      if (spec.func?.name === 'neutralizeShadoPanGuard') {
+        if (guardOptions.throw) throw new Error('Fixture client guard injection rejected');
+        if (guardOptions.error) return [{ frameId: 0, error: guardOptions.error }];
+        const result = Object.hasOwn(guardOptions, 'result') ? guardOptions.result : { status: 'patched' };
+        const main = { frameId: guardOptions.noMain ? 1 : 0, result };
+        if (Object.hasOwn(guardOptions, 'guardDocumentId')) main.documentId = guardOptions.guardDocumentId;
+        return guardOptions.secondaryDocumentId ?
+          [{ frameId: 9, documentId: guardOptions.secondaryDocumentId, result: { status: 'patched' } }, main] : [main];
+      }
       if (spec.func) return [{ frameId: 0, result: liveURL }];
+      if (guardOptions.detachedDocument && spec.target.documentIds?.includes(guardOptions.guardDocumentId))
+        throw new Error('No document with the guarded ID exists in the tab');
+      if (!failFiles) executedFiles.push(spec);
       return [{ frameId: 0, ...(failFiles ? { error: 'Permission denied' } : { result: undefined }) }];
     } }
   };
@@ -420,7 +434,7 @@ function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false) {
   if (chrome) context.self = context;
   else run(context, 'sites.js');
   run(context, 'background.js');
-  return { scripts, imports, badges, async click(url = SHADO) { clicked({ id: 7, url }); await flush(); } };
+  return { scripts, imports, badges, titles, executedFiles, async click(url = SHADO) { clicked({ id: 7, url }); await flush(); } };
 }
 
 test('Chrome service worker injects the preference bridge isolated before the MAIN game runtime', async () => {
@@ -474,6 +488,121 @@ test('failed Chrome bridge injection prevents MAIN execution and releases the ta
   assert.equal(fixture.scripts.filter(spec => spec.files).length, 2);
   assert.ok(fixture.scripts.filter(spec => spec.files).every(spec => spec.world === 'ISOLATED'));
   assert.equal(fixture.badges.at(-1).text, '!');
+});
+
+for (const chrome of [true, false]) {
+  const browser = chrome ? 'Chrome' : 'Firefox';
+  test(`${browser}: ShadoPan guard preparation precedes every dependency and runtime injection`, async () => {
+    const fixture = backgroundFixture(chrome);
+    await fixture.click(SHADO);
+    const guardIndex = fixture.scripts.findIndex(spec => spec.func?.name === 'neutralizeShadoPanGuard');
+    assert.equal(guardIndex, 1, 'verify the live URL, then prepare the client');
+    const guard = fixture.scripts[guardIndex];
+    assert.deepEqual(plain(guard.args), [chrome]);
+    assert.equal(guard.world, chrome ? 'MAIN' : undefined);
+    assert.deepEqual(plain(guard.target), { tabId: 7, frameIds: [0] });
+    assert.ok(fixture.scripts.every((spec, index) => !spec.files || index > guardIndex));
+    assert.equal(fixture.scripts.filter(spec => spec.files).length, chrome ? 2 : 1);
+    assert.equal(fixture.badges.at(-1).text, '');
+  });
+
+  test(`${browser}: older ShadoPan clients without the reporting export may still open the panel`, async () => {
+    const fixture = backgroundFixture(chrome, SHADO, false, { result: { status: 'absent' } });
+    await fixture.click(SHADO);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 1);
+    assert.equal(fixture.scripts.filter(spec => spec.files).length, chrome ? 2 : 1);
+    assert.equal(fixture.badges.at(-1).text, '');
+  });
+
+  test(`${browser}: failed or unconfirmed ShadoPan guard preparation blocks all runtime files`, async () => {
+    for (const guardOptions of [{ error: 'Permission denied' }, { throw: true }, { noMain: true },
+      { result: null }, { result: undefined }, { result: { status: 'unexpected' } }, { result: 'patched' }]) {
+      const fixture = backgroundFixture(chrome, SHADO, false, guardOptions);
+      await fixture.click(SHADO);
+      assert.equal(fixture.scripts.filter(spec => spec.files).length, 0, JSON.stringify(guardOptions));
+      assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 1);
+      assert.equal(fixture.badges.at(-1).text, '!');
+      assert.match(fixture.titles.at(-1).title, /prepare.*ShadoPan/i);
+    }
+  });
+
+  test(`${browser}: a failed guard attempt releases the injection lock for a successful retry`, async () => {
+    const guardOptions = { error: 'Fixture preparation failed' };
+    const fixture = backgroundFixture(chrome, SHADO, false, guardOptions);
+    await fixture.click(SHADO);
+    assert.equal(fixture.scripts.filter(spec => spec.files).length, 0);
+    delete guardOptions.error;
+    await fixture.click(SHADO);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 2);
+    assert.equal(fixture.scripts.filter(spec => spec.files).length, chrome ? 2 : 1);
+    assert.equal(fixture.badges.at(-1).text, '');
+  });
+
+  test(`${browser}: LastHavens opens without invoking the ShadoPan guard`, async () => {
+    const fixture = backgroundFixture(chrome, LAST, false, { throw: true });
+    await fixture.click(LAST);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 0);
+    assert.equal(fixture.scripts.filter(spec => spec.files).length, chrome ? 2 : 1);
+    assert.equal(fixture.badges.at(-1).text, '');
+  });
+}
+
+test('Chrome and Firefox pin every remaining injection to the document that passed guard preparation', async () => {
+  const guardedId = '11111111-1111-4111-8111-111111111111';
+  const secondaryId = '22222222-2222-4222-8222-222222222222';
+  for (const chrome of [true, false]) {
+    const fixture = backgroundFixture(chrome, SHADO, false,
+      { guardDocumentId: guardedId, secondaryDocumentId: secondaryId });
+    await fixture.click(SHADO);
+    const guard = fixture.scripts.find(spec => spec.func?.name === 'neutralizeShadoPanGuard');
+    assert.deepEqual(plain(guard.target), { tabId: 7, frameIds: [0] }, 'guard still targets the verified top frame');
+    const files = fixture.scripts.filter(spec => spec.files);
+    assert.equal(files.length, chrome ? 2 : 1);
+    for (const spec of files) {
+      assert.deepEqual(plain(spec.target), { tabId: 7, documentIds: [guardedId] });
+      assert.equal(spec.target.frameIds, undefined);
+    }
+    assert.equal(fixture.executedFiles.length, files.length);
+    assert.equal(fixture.badges.at(-1).text, '');
+  }
+});
+
+test('legacy guard results without a main-frame document ID never adopt a secondary-frame ID', async () => {
+  for (const chrome of [true, false]) for (const guardDocumentId of [undefined, '', null, 123]) {
+    const fixture = backgroundFixture(chrome, SHADO, false,
+      { guardDocumentId, secondaryDocumentId: '22222222-2222-4222-8222-222222222222' });
+    await fixture.click(SHADO);
+    const files = fixture.scripts.filter(spec => spec.files);
+    assert.equal(files.length, chrome ? 2 : 1);
+    for (const spec of files) assert.deepEqual(plain(spec.target), { tabId: 7, frameIds: [0] });
+    assert.equal(fixture.badges.at(-1).text, '');
+  }
+});
+
+test('a detached guarded document blocks execution rather than following navigation, and permits a freshly guarded retry', async () => {
+  const oldId = '11111111-1111-4111-8111-111111111111';
+  const newId = '33333333-3333-4333-8333-333333333333';
+  for (const chrome of [true, false]) {
+    const options = { guardDocumentId: oldId, detachedDocument: true };
+    const fixture = backgroundFixture(chrome, SHADO, false, options);
+    await fixture.click(SHADO);
+    const failedFiles = fixture.scripts.filter(spec => spec.files);
+    assert.equal(failedFiles.length, 1, 'stop after the first injection targets the detached document');
+    assert.deepEqual(plain(failedFiles[0].target), { tabId: 7, documentIds: [oldId] });
+    assert.equal(fixture.executedFiles.length, 0, 'no module is run in the replacement document');
+    assert.equal(fixture.badges.at(-1).text, '!');
+    assert.match(fixture.titles.at(-1).title, /could not open the panel/i);
+
+    // The next click guards the replacement document before any files are sent.
+    options.detachedDocument = false;
+    options.guardDocumentId = newId;
+    await fixture.click(SHADO);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 2);
+    assert.equal(fixture.executedFiles.length, chrome ? 2 : 1);
+    for (const spec of fixture.executedFiles)
+      assert.deepEqual(plain(spec.target), { tabId: 7, documentIds: [newId] });
+    assert.equal(fixture.badges.at(-1).text, '');
+  }
 });
 
 test('Chrome manifest uses its service worker and raster icons with the same minimal permissions', () => {

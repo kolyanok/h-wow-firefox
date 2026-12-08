@@ -1,4 +1,4 @@
-H-WoW for Firefox and Chrome 0.13.2
+H-WoW for Firefox and Chrome 0.13.3
 Experimental prerelease / Предварительный релиз
 
 ENGLISH
@@ -9,13 +9,17 @@ https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
 INSTALLATION
 
-SHADOPAN NOTICE: current client 3bc3d80ed explicitly detects H-WoW and reports
-detections to server logs/GM review. This compatibility patch does not bypass
-that detector. The new build was checked statically and with test memory;
-H-WoW was not injected into a live game account for verification.
+SHADOPAN NOTICE: before injecting the runtime or panel, this release replaces
+the known Module.nfTakeCheatAlert reporting callback with a function returning
+an empty string. The detector may still queue findings locally; this callback
+no longer drains or reports them. Other detection and telemetry remain
+separate, and earlier reports cannot be retracted. Undetected use is not
+guaranteed. The current client was checked statically and with test memory,
+without live-account injection. After updating or reloading the extension,
+refresh the game page before opening H-WoW.
 
-Firefox 109+: download H-WoW-Firefox-0.13.2.zip from
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.2
+Firefox 109+: download H-WoW-Firefox-0.13.3.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.3
 Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
 and select the ZIP or manifest.json from the extracted folder. Repeat after
 restarting Firefox. A normal permanent Firefox installation requires Mozilla
@@ -28,14 +32,15 @@ Reuse the same Firefox profile. Temporary removal at exit can otherwise erase
 storage. H-WoW already includes a stable add-on ID. Mozilla guidance:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: download and extract H-WoW-Chrome-0.13.2.zip. Open
+Chrome 102+: download and extract H-WoW-Chrome-0.13.3.zip. Open
 chrome://extensions, enable Developer mode, click Load unpacked and select
 the extracted folder containing manifest.json. Click Reload on its extension
 card after replacing files during an update.
 
 Before updating, land and disable speed and flight using their buttons, or
-Disable all when available. Hiding or closing the panel in 0.13.2 keeps modes
-running. Refresh the extension and game tab after replacing the files.
+Disable all when available. Hiding or closing the panel in 0.13.3 keeps modes
+running. After replacing files, reload the extension, refresh the game tab,
+then open H-WoW. This also clears callbacks from the previous Firefox context.
 
 CONNECTION AND CONTROLS
 
@@ -198,20 +203,24 @@ DEVELOPMENT
 
 Run node --test tests/*.test.cjs with Node on PATH.
 Build both packages using Python 3.9+:
-python3 scripts/package.py --output ../release-0.13.2
+python3 scripts/package.py --output ../release-0.13.3
 The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
 
 РУССКИЙ
 
 УСТАНОВКА
 
-SHADOPAN: текущий клиент 3bc3d80ed явно обнаруживает H-WoW и передаёт
-обнаружение на сервер для логов и проверки GM. Этот патч исправляет
-совместимость и не обходит детектор. Новая сборка проверена статически
-и на тестовой памяти; H-WoW не внедрялся в живую игру на аккаунте.
+SHADOPAN: перед внедрением runtime и панели этот релиз заменяет известный
+callback отправки Module.nfTakeCheatAlert функцией с результатом в виде
+пустой строки. Детектор может продолжать добавлять находки в локальную
+очередь; этот callback больше не забирает и не отправляет их. Другие проверки
+и телеметрия остаются отдельными механизмами; прежние сообщения не отзываются.
+Гарантии незаметности нет. Текущий клиент проверен статически и на тестовой
+памяти, без внедрения в живую игру на аккаунте. После обновления или
+перезагрузки расширения обнови игровую страницу и только затем открой H-WoW.
 
-Firefox 109+: скачай H-WoW-Firefox-0.13.2.zip из релиза
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.2
+Firefox 109+: скачай H-WoW-Firefox-0.13.3.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.3
 Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
 дополнение» и выбери ZIP либо manifest.json из распакованной папки.
 После перезапуска Firefox загрузи дополнение снова.
@@ -223,15 +232,16 @@ extensions.webextensions.keepUuidOnUninstall
 иначе может стереть данные. Постоянный ID дополнения уже указан. Mozilla:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.2.zip. Открой
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.3.zip. Открой
 chrome://extensions, включи «Режим разработчика», нажми «Загрузить
 распакованное расширение» и выбери папку с manifest.json.
 После замены файлов нажми обновление на карточке расширения.
 
 Перед обновлением приземлись и выключи скорость и полёт отдельными кнопками
-либо кнопкой «Выключить всё», если она доступна. В версии 0.13.2 скрытие
-и закрытие панели сохраняют работу режимов. После замены файлов обнови
-расширение и игровую вкладку.
+либо кнопкой «Выключить всё», если она доступна. В версии 0.13.3 скрытие
+и закрытие панели сохраняют работу режимов. После замены файлов перезагрузи
+расширение, обнови игровую вкладку и только затем открой H-WoW. Это также
+убирает callbacks прежнего контекста расширения Firefox.
 
 ПОДКЛЮЧЕНИЕ
 
