@@ -20,9 +20,13 @@
     if (!site) throw new Error('Открой поддерживаемую страницу игры.');
     const descriptor = Object.getOwnPropertyDescriptor(page, site.memoryName);
     if (descriptor && Object.hasOwn(descriptor, 'value') && descriptor.value) return descriptor.value;
-    // New ShadoPan loaders keep nfMemory private, but Emscripten still publishes
-    // the same memory as a runtime Module data property. Never invoke page getters.
+    // The classic ShadoPan script retains its own wasmMemory data property even
+    // when Module memory exports are removed or replaced with accessor traps.
+    // Inspect descriptors only; the intrinsic below still validates the memory.
     if (site.id === 'shadopan') {
+      const globalMemory = Object.getOwnPropertyDescriptor(page, 'wasmMemory');
+      if (globalMemory && Object.hasOwn(globalMemory, 'value') && globalMemory.value)
+        return globalMemory.value;
       const moduleDescriptor = Object.getOwnPropertyDescriptor(page, 'Module');
       const module = moduleDescriptor && Object.hasOwn(moduleDescriptor, 'value') ? moduleDescriptor.value : null;
       if (module && (typeof module === 'object' || typeof module === 'function')) {
@@ -93,7 +97,7 @@
       const memory = this.provider();
       const buffer = getBuffer(memory);
       this.memory = memory;
-      this.report = { version: '0.13.3', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
+      this.report = { version: '0.13.4', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
         shared: typeof SharedArrayBuffer !== 'undefined' &&
           Object.prototype.toString.call(buffer) === '[object SharedArrayBuffer]',
         speedCandidates: [], guidMatches: [], descriptorCandidates: [], complete: false };

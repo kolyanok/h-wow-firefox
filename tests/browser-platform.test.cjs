@@ -14,6 +14,9 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 const SHADO = 'https://play.shadopan.com/';
 const LAST = 'https://lasthavens.com/play';
 const GUID = '0x1122334455667788';
+const GUARD_TOKEN = '11111111-1111-4111-8111-111111111111';
+const OTHER_GUARD_TOKEN = '22222222-2222-4222-8222-222222222222';
+const GUARD_TOKEN_KEY = 'hwowClientGuardToken';
 
 function storageFixture(initial = {}) {
   const values = { ...initial };
@@ -180,6 +183,9 @@ test('Chrome bridge rejects foreign keys, arbitrary operations and malformed val
   const fixture = bridgeFixture();
   const invalid = [
     () => fixture.local.get('secret'),
+    () => fixture.local.get(GUARD_TOKEN_KEY),
+    () => fixture.local.set({ [GUARD_TOKEN_KEY]: GUARD_TOKEN }),
+    () => fixture.local.remove(GUARD_TOKEN_KEY),
     () => fixture.local.get('lastVerifiedPlayerGuid'),
     () => fixture.local.get(null),
     () => fixture.local.get({ secret: null }),
@@ -391,19 +397,138 @@ for (const mode of ['MAIN', 'Firefox wrapped']) {
   });
 }
 
+for (const mode of ['MAIN', 'Firefox wrapped']) {
+  test(`${mode}: ShadoPan global wasmMemory stays usable without touching trapped Module exports`, () => {
+    const world = moduleMemoryWorld(mode);
+    const memory = new WebAssembly.Memory({ initial: 1 });
+    const bytes = new Uint8Array(memory.buffer);
+    bytes.set([0x11, 0x25, 0x39, 0x4d]);
+    const before = bytes.slice();
+    let moduleTraps = 0;
+    const module = {};
+    for (const name of ['wasmMemory', 'HEAPU8', 'HEAPF32'])
+      Object.defineProperty(module, name, { get() { moduleTraps++; throw new Error('trapped Module export'); } });
+    world.page.Module = module;
+    world.page.wasmMemory = memory;
+    const session = world.session();
+    assert.equal(session.connect().bytes, memory.buffer.byteLength);
+    assert.equal(session.memory, memory);
+    assert.equal(session.view(), memory.buffer);
+    assert.equal(moduleTraps, 0);
+    assert.deepEqual(bytes, before, 'connecting and validating memory only read the native buffer');
+
+    Object.defineProperty(world.page, 'Module', { configurable: true, get() { moduleTraps++; throw new Error('trapped Module namespace'); } });
+    assert.equal(world.session().connect().bytes, memory.buffer.byteLength);
+    assert.equal(moduleTraps, 0);
+  });
+
+  test(`${mode}: ShadoPan memory selection retains nfMemory, global wasmMemory, then Module priority`, () => {
+    const world = moduleMemoryWorld(mode);
+    const legacy = new WebAssembly.Memory({ initial: 1 });
+    const global = new WebAssembly.Memory({ initial: 2 });
+    const module = new WebAssembly.Memory({ initial: 3 });
+    world.page.nfMemory = legacy;
+    world.page.wasmMemory = global;
+    world.page.Module = { wasmMemory: module };
+    const first = world.session();
+    first.connect(); assert.equal(first.memory, legacy);
+    delete world.page.nfMemory;
+    const second = world.session();
+    second.connect(); assert.equal(second.memory, global);
+    delete world.page.wasmMemory;
+    const third = world.session();
+    third.connect(); assert.equal(third.memory, module);
+  });
+
+  test(`${mode}: global wasmMemory getters and inherited values are ignored while the safe Module fallback is retained`, () => {
+    const world = moduleMemoryWorld(mode);
+    const ignored = new WebAssembly.Memory({ initial: 1 });
+    const module = new WebAssembly.Memory({ initial: 2 });
+    let gets = 0;
+    Object.defineProperty(world.page, 'wasmMemory', { configurable: true, get() { gets++; return ignored; } });
+    world.page.Module = { wasmMemory: module };
+    const first = world.session();
+    first.connect(); assert.equal(first.memory, module);
+    assert.equal(gets, 0);
+    delete world.page.wasmMemory;
+    Object.setPrototypeOf(world.page, { wasmMemory: ignored });
+    const second = world.session();
+    second.connect(); assert.equal(second.memory, module);
+    delete world.page.Module;
+    assert.throws(() => world.session().connect(), /Память игры пока не найдена/);
+    assert.equal(gets, 0);
+  });
+
+  test(`${mode}: an unbranded global memory is rejected without reading fake buffers or falling through to another memory`, () => {
+    const world = moduleMemoryWorld(mode);
+    const real = new WebAssembly.Memory({ initial: 1 });
+    const bytes = new Uint8Array(real.buffer);
+    bytes.set([0x61, 0x72, 0x83]);
+    const before = bytes.slice();
+    let bufferGets = 0;
+    world.page.wasmMemory = { get buffer() { bufferGets++; return real.buffer; } };
+    world.page.Module = { wasmMemory: real };
+    const session = world.session();
+    assert.throws(() => session.connect(), /WebAssembly/);
+    assert.equal(session.memory, null);
+    assert.equal(bufferGets, 0);
+    assert.deepEqual(bytes, before);
+  });
+
+  test(`${mode}: replacement of global ShadoPan memory invalidates the old session before reconnecting`, () => {
+    const world = moduleMemoryWorld(mode);
+    const first = new WebAssembly.Memory({ initial: 1 });
+    const next = new WebAssembly.Memory({ initial: 2 });
+    world.page.wasmMemory = first;
+    world.page.Module = { wasmMemory: first };
+    const session = world.session();
+    session.connect();
+    const generation = session.generation;
+    world.page.wasmMemory = next;
+    assert.throws(() => session.view(), /перезапущена|заново/i);
+    assert.equal(session.memory, null);
+    assert.ok(session.generation > generation);
+    assert.equal(session.connect().bytes, next.buffer.byteLength);
+    assert.equal(session.memory, next);
+  });
+}
+
 function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false, guardOptions = {}) {
   const scripts = [];
   const imports = [];
   const badges = [];
   const titles = [];
   const executedFiles = [];
-  const storage = storageFixture({ hwowLanguage: 'en' });
+  const storage = guardOptions.sharedStorage || storageFixture({ hwowLanguage: 'en', ...guardOptions.initialStorage });
+  const tokenState = { reads: 0, writes: 0, uuidCalls: 0 };
+  const local = {
+    ...storage.local,
+    async get(keys) {
+      if ((typeof keys === 'string' ? [keys] : keys).includes(GUARD_TOKEN_KEY)) {
+        tokenState.reads++;
+        if (guardOptions.failTokenGet) throw new Error('Fixture private token read failed');
+      }
+      return storage.local.get(keys);
+    },
+    async set(values) {
+      if (Object.hasOwn(values, GUARD_TOKEN_KEY)) {
+        tokenState.writes++;
+        if (guardOptions.failTokenSet) throw new Error('Fixture private token write failed');
+      }
+      return storage.local.set(values);
+    }
+  };
+  const page = guardOptions.guardPage || { Module: { nfTakeCheatAlert: () => 'original report' } };
+  const pageContext = guardOptions.executeGuard ? vm.createContext({ URL, location: new URL(liveURL),
+    window: chrome ? page : { wrappedJSObject: page },
+    exportFunction(callback, target) { assert.equal(target, page); return callback; }
+  }) : null;
   let clicked;
   const extension = {
     runtime: { id: 'test-extension', getManifest: () => chrome ?
       { background: { service_worker: 'background.js' } } : { background: { scripts: ['sites.js', 'background.js'] } } },
     i18n: { getUILanguage: () => 'en' },
-    storage: { local: storage.local },
+    storage: { local },
     action: {
       onClicked: { addListener(listener) { clicked = listener; } },
       async setBadgeText(value) { badges.push(value); },
@@ -414,7 +539,8 @@ function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false, g
       if (spec.func?.name === 'neutralizeShadoPanGuard') {
         if (guardOptions.throw) throw new Error('Fixture client guard injection rejected');
         if (guardOptions.error) return [{ frameId: 0, error: guardOptions.error }];
-        const result = Object.hasOwn(guardOptions, 'result') ? guardOptions.result : { status: 'patched' };
+        const result = pageContext ? vm.runInContext('(' + spec.func.toString() + ')', pageContext)(...spec.args) :
+          Object.hasOwn(guardOptions, 'result') ? guardOptions.result : { status: 'patched' };
         const main = { frameId: guardOptions.noMain ? 1 : 0, result };
         if (Object.hasOwn(guardOptions, 'guardDocumentId')) main.documentId = guardOptions.guardDocumentId;
         return guardOptions.secondaryDocumentId ?
@@ -428,13 +554,14 @@ function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false, g
     } }
   };
   const context = vm.createContext({
-    URL, navigator: { language: 'en' }, [chrome ? 'chrome' : 'browser']: extension,
+    URL, navigator: { language: 'en' },
+    crypto: { randomUUID() { tokenState.uuidCalls++; return guardOptions.uuidToken || GUARD_TOKEN; } }, [chrome ? 'chrome' : 'browser']: extension,
     ...(chrome ? { importScripts(file) { imports.push(file); run(context, file); } } : {})
   });
   if (chrome) context.self = context;
   else run(context, 'sites.js');
   run(context, 'background.js');
-  return { scripts, imports, badges, titles, executedFiles, async click(url = SHADO) { clicked({ id: 7, url }); await flush(); } };
+  return { scripts, imports, badges, titles, executedFiles, storage, tokenState, page, async click(url = SHADO) { clicked({ id: 7, url }); await flush(); } };
 }
 
 test('Chrome service worker injects the preference bridge isolated before the MAIN game runtime', async () => {
@@ -498,7 +625,7 @@ for (const chrome of [true, false]) {
     const guardIndex = fixture.scripts.findIndex(spec => spec.func?.name === 'neutralizeShadoPanGuard');
     assert.equal(guardIndex, 1, 'verify the live URL, then prepare the client');
     const guard = fixture.scripts[guardIndex];
-    assert.deepEqual(plain(guard.args), [chrome]);
+    assert.deepEqual(plain(guard.args), [chrome, GUARD_TOKEN]);
     assert.equal(guard.world, chrome ? 'MAIN' : undefined);
     assert.deepEqual(plain(guard.target), { tabId: 7, frameIds: [0] });
     assert.ok(fixture.scripts.every((spec, index) => !spec.files || index > guardIndex));
@@ -546,6 +673,85 @@ for (const chrome of [true, false]) {
     assert.equal(fixture.badges.at(-1).text, '');
   });
 }
+
+test('the private guard token is generated and persisted once, then cached for subsequent clicks', async () => {
+  for (const chrome of [true, false]) {
+    const fixture = backgroundFixture(chrome);
+    await fixture.click(SHADO);
+    await fixture.click(SHADO);
+    assert.equal(fixture.storage.values[GUARD_TOKEN_KEY], GUARD_TOKEN);
+    assert.deepEqual(fixture.tokenState, { reads: 1, writes: 1, uuidCalls: 1 });
+    const guards = fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard');
+    assert.equal(guards.length, 2);
+    assert.ok(guards.every(spec => spec.args[1] === GUARD_TOKEN));
+    const writes = fixture.storage.calls.filter(([method]) => method === 'set');
+    assert.deepEqual(writes, [['set', { [GUARD_TOKEN_KEY]: GUARD_TOKEN }]]);
+  }
+});
+
+test('a valid persisted guard token is reused and a malformed saved token is replaced before injection', async () => {
+  for (const chrome of [true, false]) {
+    const valid = backgroundFixture(chrome, SHADO, false, { initialStorage: { [GUARD_TOKEN_KEY]: OTHER_GUARD_TOKEN } });
+    await valid.click(SHADO);
+    assert.deepEqual(valid.tokenState, { reads: 1, writes: 0, uuidCalls: 0 });
+    assert.equal(valid.scripts.find(spec => spec.func?.name === 'neutralizeShadoPanGuard').args[1], OTHER_GUARD_TOKEN);
+    const invalid = backgroundFixture(chrome, SHADO, false, { initialStorage: { [GUARD_TOKEN_KEY]: 'malformed-token' } });
+    await invalid.click(SHADO);
+    assert.deepEqual(invalid.tokenState, { reads: 1, writes: 1, uuidCalls: 1 });
+    assert.equal(invalid.storage.values[GUARD_TOKEN_KEY], GUARD_TOKEN);
+    assert.equal(invalid.scripts.find(spec => spec.func?.name === 'neutralizeShadoPanGuard').args[1], GUARD_TOKEN);
+  }
+});
+
+test('private token storage failures prevent guard and runtime injection, and retry clears the failed cache', async () => {
+  for (const chrome of [true, false]) for (const failure of ['failTokenGet', 'failTokenSet']) {
+    const options = { [failure]: true };
+    const fixture = backgroundFixture(chrome, SHADO, false, options);
+    await fixture.click(SHADO);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 0);
+    assert.equal(fixture.scripts.filter(spec => spec.files).length, 0);
+    assert.equal(Object.hasOwn(fixture.storage.values, GUARD_TOKEN_KEY), false);
+    assert.equal(fixture.badges.at(-1).text, '!');
+    assert.match(fixture.titles.at(-1).title, /prepare.*ShadoPan/i);
+    options[failure] = false;
+    await fixture.click(SHADO);
+    assert.equal(fixture.scripts.filter(spec => spec.func?.name === 'neutralizeShadoPanGuard').length, 1);
+    assert.equal(fixture.executedFiles.length, chrome ? 2 : 1);
+    assert.equal(fixture.storage.values[GUARD_TOKEN_KEY], GUARD_TOKEN);
+    assert.equal(fixture.tokenState.reads, 2);
+    assert.equal(fixture.tokenState.uuidCalls, failure === 'failTokenGet' ? 1 : 2);
+    assert.equal(fixture.badges.at(-1).text, '');
+  }
+});
+
+test('a restarted background worker reuses its persisted token to accept the already-pinned page callback', async () => {
+  for (const chrome of [true, false]) {
+    const first = backgroundFixture(chrome, SHADO, false, { executeGuard: true });
+    await first.click(SHADO);
+    const callback = first.page.Module.nfTakeCheatAlert;
+    assert.equal(callback('first-worker'), '');
+    assert.equal(Object.getOwnPropertyDescriptor(first.page.Module, 'nfTakeCheatAlert').writable, false);
+    const restarted = backgroundFixture(chrome, SHADO, false, {
+      sharedStorage: first.storage, guardPage: first.page, executeGuard: true, uuidToken: OTHER_GUARD_TOKEN
+    });
+    await restarted.click(SHADO);
+    assert.deepEqual(restarted.tokenState, { reads: 1, writes: 0, uuidCalls: 0 });
+    assert.equal(restarted.page.Module.nfTakeCheatAlert, callback);
+    assert.equal(restarted.executedFiles.length, chrome ? 2 : 1);
+    assert.equal(restarted.badges.at(-1).text, '');
+    assert.equal(restarted.scripts.find(spec => spec.func?.name === 'neutralizeShadoPanGuard').args[1], GUARD_TOKEN);
+  }
+});
+
+test('LastHavens never reads or generates a ShadoPan ownership token', async () => {
+  for (const chrome of [true, false]) {
+    const fixture = backgroundFixture(chrome, LAST, false, { failTokenGet: true, failTokenSet: true });
+    await fixture.click(LAST);
+    assert.deepEqual(fixture.tokenState, { reads: 0, writes: 0, uuidCalls: 0 });
+    assert.equal(Object.hasOwn(fixture.storage.values, GUARD_TOKEN_KEY), false);
+    assert.equal(fixture.executedFiles.length, chrome ? 2 : 1);
+  }
+});
 
 test('Chrome and Firefox pin every remaining injection to the document that passed guard preparation', async () => {
   const guardedId = '11111111-1111-4111-8111-111111111111';

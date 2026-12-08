@@ -6,13 +6,14 @@ const chromeBuild = Boolean(extension.runtime?.getManifest?.().background?.servi
 if (chromeBuild && !globalThis.HWoWSites) importScripts("sites.js");
 
 const activeInjections = new Set();
+let guardTokenPromise = null;
 const actionText = Object.freeze({
   ru: Object.freeze({
     title: "H-WoW: открыть панель на странице игры",
     unsupported: "Открой https://lasthavens.com/play или https://play.shadopan.com/ и нажми H-WoW ещё раз.",
     opening: "H-WoW: открываю панель…",
     changed: "Страница сменилась. Открой вкладку LastHavens или ShadoPan и повтори.",
-    guardFailed: "Не удалось подготовить текущий клиент ShadoPan. Дождись загрузки игры, обнови вкладку и повтори.",
+    guardFailed: "Не удалось подготовить текущий клиент ShadoPan. Дождись загрузки игры и повтори.",
     failed: "Не удалось открыть панель. Выбери вкладку игры и нажми H-WoW ещё раз."
   }),
   en: Object.freeze({
@@ -20,7 +21,7 @@ const actionText = Object.freeze({
     unsupported: "Open https://lasthavens.com/play or https://play.shadopan.com/ and click H-WoW again.",
     opening: "H-WoW: opening the panel…",
     changed: "The page changed. Open a LastHavens or ShadoPan game tab and try again.",
-    guardFailed: "Could not prepare the current ShadoPan client. Wait for the game to load, refresh the tab and retry.",
+    guardFailed: "Could not prepare the current ShadoPan client. Wait for the game to load and retry.",
     failed: "Could not open the panel. Select the game tab and click H-WoW again."
   })
 });
@@ -51,10 +52,25 @@ function checkedMainResult(results) {
   return main.result;
 }
 
+async function clientGuardToken() {
+  if (!guardTokenPromise) guardTokenPromise = (async () => {
+    const key = "hwowClientGuardToken";
+    const saved = (await extension.storage.local.get(key))[key];
+    if (typeof saved === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(saved)) return saved;
+    const token = crypto.randomUUID();
+    await extension.storage.local.set({ [key]: token });
+    return token;
+  })();
+  try { return await guardTokenPromise; }
+  catch (error) { guardTokenPromise = null; throw error; }
+}
+
 // Self-contained: scripting.executeScript serializes this function into the
 // chosen world before any panel or MAIN-world runtime module is injected.
-function neutralizeShadoPanGuard(mainWorld) {
+function neutralizeShadoPanGuard(mainWorld, token) {
   if (typeof mainWorld !== "boolean") throw new Error("CLIENT_GUARD_CONTEXT");
+  if (typeof token !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(token))
+    throw new Error("CLIENT_GUARD_CONTEXT");
   const url = new URL(location.href);
   if (url.origin !== "https://play.shadopan.com" || url.pathname !== "/" || url.username || url.password)
     throw new Error("CLIENT_GUARD_SITE");
@@ -70,17 +86,28 @@ function neutralizeShadoPanGuard(mainWorld) {
     if ("nfTakeCheatAlert" in module) throw new Error("CLIENT_GUARD_EXPORT");
     return { status: "absent" };
   }
-  if (!Object.hasOwn(descriptor, "value") || typeof descriptor.value !== "function" || !descriptor.writable)
+  if (!Object.hasOwn(descriptor, "value") || typeof descriptor.value !== "function")
     throw new Error("CLIENT_GUARD_EXPORT");
+  const marker = "_report_" + token;
+  if (!descriptor.writable) {
+    const owned = Object.getOwnPropertyDescriptor(descriptor.value, marker);
+    if (!descriptor.configurable && owned && Object.hasOwn(owned, "value") && owned.value === true)
+      return { status: "patched" };
+    throw new Error("CLIENT_GUARD_EXPORT");
+  }
   const empty = function () { return ""; };
   if (!mainWorld && typeof exportFunction !== "function") throw new Error("CLIENT_GUARD_CONTEXT");
   const exported = mainWorld ? empty : exportFunction(empty, page);
   // The waived Module descriptor exposes the page function, while exportFunction
   // returns an Xray wrapper. Compare/install the same page-side identity in Firefox.
   const replacement = mainWorld ? exported : exported.wrappedJSObject || exported;
-  Object.defineProperty(module, "nfTakeCheatAlert", { ...descriptor, value: replacement });
+  Object.defineProperty(replacement, marker, { value: true });
+  Object.defineProperty(module, "nfTakeCheatAlert", {
+    value: replacement, writable: false, configurable: false, enumerable: descriptor.enumerable
+  });
   const installed = Object.getOwnPropertyDescriptor(module, "nfTakeCheatAlert");
-  if (!installed || installed.value !== replacement) throw new Error("CLIENT_GUARD_INSTALL");
+  if (!installed || installed.value !== replacement || installed.writable || installed.configurable)
+    throw new Error("CLIENT_GUARD_INSTALL");
   return { status: "patched" };
 }
 
@@ -111,11 +138,12 @@ async function openPanel(tab) {
 
     if (site.id === "shadopan") {
       guardPending = true;
+      const token = await clientGuardToken();
       const guarded = await extension.scripting.executeScript({
         target,
         ...(chromeBuild ? { world: "MAIN" } : {}),
         func: neutralizeShadoPanGuard,
-        args: [chromeBuild]
+        args: [chromeBuild, token]
       });
       const guard = checkedMainResult(guarded);
       if (guard?.status !== "patched" && guard?.status !== "absent") throw new Error("CLIENT_GUARD_INSTALL");

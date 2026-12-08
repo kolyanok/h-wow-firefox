@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.13.4
+
+- ShadoPan now reads own memory data properties in order: legacy `window.nfMemory`, classic-script `window.wasmMemory`, then `Module.wasmMemory`. This avoids Module memory getter traps while retaining native memory-type and character-ownership checks.
+- Hardened the empty `Module.nfTakeCheatAlert` callback as a non-writable, non-configurable property, retaining its enumerable flag. This prevents the current page's one-second restoration loop from replacing that callback. A stored installation marker recognises H-WoW's own locked callback when reopening; unknown read-only/locked callbacks or marker-storage errors block initial injection.
+- The page still detects replacement, queues `alert_hook`, and persists unsent tags in `localStorage.nfq`. H-WoW does not clear that queue. Findings may be sent later as `p_`-prefixed tags if the original callback runs again; other telemetry and earlier reports remain unaffected. Undetected use is not guaranteed.
+- Added regressions for both Firefox's wrapped page and Chrome MAIN and a model of the latest restoration/reporting pipeline. Validation remains static and synthetic, without current-account injection or gameplay writes.
+- Static comparison of `13e5ee95a` and `3bc3d80ed` Wasm found only a nine-byte build-label change, with the field layout retained. Validation is static and synthetic; the native global-memory path and gameplay on the current build have not been verified on a live account.
+- Browser permissions, minimum browser versions and saved catalog format are unchanged. Extension storage additionally holds the `hwowClientGuardToken` installation marker for callback recognition. Full extension reload followed by full game-page refresh is required: Firefox's immutable callback from an old extension context cannot be repaired on the same page.
+
+По-русски:
+
+- ShadoPan читает собственные свойства данных памяти в порядке прежнего `window.nfMemory`, глобального `window.wasmMemory` классического скрипта и `Module.wasmMemory`. Геттеры памяти Module не вызываются; нативная проверка типа и проверки владения персонажем сохранены.
+- Пустой callback `Module.nfTakeCheatAlert` теперь устанавливается без возможности записи и повторного определения, с сохранением enumerable-флага. Это не даёт текущему циклу восстановления страницы раз в секунду заменить callback. Сохранённая метка установки позволяет узнать собственный заблокированный callback при повторном открытии; неизвестный read-only/заблокированный callback или ошибка хранилища метки останавливают первое внедрение.
+- Страница всё ещё замечает замену, добавляет `alert_hook` и сохраняет неотправленные теги в `localStorage.nfq`. H-WoW не очищает эту очередь. Находки могут отправиться позднее с префиксом `p_`, если исходный callback снова заработает; другая телеметрия и прежние сообщения не затрагиваются. Гарантии незаметности нет.
+- Добавлены регрессии для wrapped-страницы Firefox и Chrome MAIN и модель последней цепочки восстановления/отправки. Проверка статическая и синтетическая, без внедрения на текущем аккаунте и записи игровых значений.
+- Статическое сравнение Wasm `13e5ee95a` и `3bc3d80ed` показало только изменение метки сборки из девяти байт при прежних полях. Проверка статическая и синтетическая; глобальный источник памяти и игровые функции текущей сборки на живом аккаунте не проверялись.
+- Разрешения, минимальные версии браузеров и формат каталога не изменились. В хранилище расширения дополнительно сохраняется метка установки `hwowClientGuardToken` для распознавания callback. После полной перезагрузки расширения требуется полное обновление игровой страницы: неизменяемый callback прежнего контекста Firefox нельзя исправить на той же странице.
+
 ## 0.13.3
 
 - Before any H-WoW runtime or panel injection on the exact ShadoPan HTTPS game page, replace the known own writable `Module.nfTakeCheatAlert` reporting function with a callback returning an empty string. The Module object and property descriptor flags are retained; Firefox uses an exported callback without a named page global.

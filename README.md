@@ -1,37 +1,37 @@
 # H-WoW for Firefox and Chrome
 
-**0.13.3 · experimental prerelease.** English and Russian interface for the LastHavens and ShadoPan browser clients.
+**0.13.4 · experimental prerelease.** English and Russian interface for the LastHavens and ShadoPan browser clients.
 
-**ShadoPan notice:** before injecting the runtime or panel, this release replaces the known `Module.nfTakeCheatAlert` reporting callback with a function returning an empty string. The detector may still queue findings locally; this callback no longer drains or reports them. Other detection and telemetry remain separate, and earlier reports cannot be retracted. This is not a guarantee of undetected use. The current client was checked statically and with test memory, without live-account injection. **After updating or reloading the extension, refresh the game page before opening H-WoW.**
+**ShadoPan notice:** before injecting the runtime or panel, this release installs an empty `Module.nfTakeCheatAlert` callback as a non-writable, non-configurable property. The current page still detects that replacement, queues `alert_hook`, and stores unsent tags in `localStorage.nfq`. H-WoW leaves that queue untouched; a future page can send those findings as `p_`-prefixed tags if the original callback runs again. Other detection and telemetry remain separate, and earlier reports cannot be retracted. This is not a guarantee of undetected use. Validation is static and synthetic, without live-account injection or gameplay writes. **After updating or reloading the extension, fully refresh the game page before opening H-WoW.** An immutable callback left by an old Firefox extension context cannot be repaired in place.
 
 | Game | WoW version | Automatic character detection |
 | --- | --- | --- |
 | [LastHavens](https://lasthavens.com/play) | WotLK 3.3.5 (12340) | Loader metadata + structure checks; layouts validated for `ad50558279` and `4deecfe216` |
-| [ShadoPan](https://play.shadopan.com/) | MoP 5.4.8 (18414) | ActivePlayer + bounded global-root relocation; `3bc3d80ed` checked statically and with test memory |
+| [ShadoPan](https://play.shadopan.com/) | MoP 5.4.8 (18414) | ActivePlayer + bounded global-root relocation; `13e5ee95a` checked statically and with test memory |
 
 Features include running and flying speed 1.25–10×, flight, same-map XYZ teleport, automatic character detection and recovery after world transitions. The bundled teleport catalog includes **68 locations: 58 for WotLK and 57 for MoP**, with separate variants where the world changed. Search accepts English and Russian names. The list automatically shows destinations on the character's current map, including Pandaria on MoP, and refreshes after portals and transport. Maps without catalog entries show an empty list; manual XYZ entry remains available.
 
-Both clients use a valid loader build identifier and fresh character-structure checks instead of a build-hash allowlist. LastHavens reads the loader's published game-thread metadata. ShadoPan accepts 6–64 lowercase hexadecimal build IDs, reads the memory exported as `Module.wasmMemory` when `nfMemory` is unavailable, and checks paired ActivePlayer roots at 4 KiB steps within ±64 KiB of their original addresses. Exactly one pair must pass the complete ownership proof in two stable observations. This covers the `+0x1000` relocation found in `3bc3d80ed`; other metadata or object-layout changes can still require adaptation. Unconfirmed or ambiguous data leaves the connection unavailable.
+Both clients use a valid loader build identifier and fresh character-structure checks instead of a build-hash allowlist. LastHavens reads the loader's published game-thread metadata. ShadoPan accepts 6–64 lowercase hexadecimal build IDs and reads own data properties in this order: `window.nfMemory`, `window.wasmMemory`, then `Module.wasmMemory`. This avoids invoking Module accessor traps; the selected memory still passes the native type check. Paired ActivePlayer roots are checked at 4 KiB steps within ±64 KiB of their original addresses. Exactly one pair must pass the complete ownership proof in two stable observations. This covers the `+0x1000` relocation found in `3bc3d80ed`. Static comparison found that `13e5ee95a` changes only the nine-byte build label in the earlier Wasm binary, retaining the field layout; other metadata or object-layout changes can still require adaptation. The native global-memory path has not been confirmed on a live account. Unconfirmed or ambiguous data leaves the connection unavailable.
 
 ## Install
 
-Download the matching archive from [Releases](https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.3).
+Download the matching archive from [Releases](https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.4).
 
 **Firefox 109+**
 
-1. Download `H-WoW-Firefox-0.13.3.zip`.
+1. Download `H-WoW-Firefox-0.13.4.zip`.
 2. Open `about:debugging#/runtime/this-firefox` and select **Load Temporary Add-on…**.
 3. Select the ZIP, or extract it and select `manifest.json`. Load it again after restarting Firefox.
 4. Before saving points, set `extensions.webextensions.keepStorageOnUninstall` and `extensions.webextensions.keepUuidOnUninstall` to `true` in `about:config`. Reuse the same Firefox profile. Temporary removal at exit can otherwise erase storage. H-WoW already includes a stable add-on ID. [Mozilla guidance](https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/).
 
 **Chrome 102+**
 
-1. Download and extract `H-WoW-Chrome-0.13.3.zip`.
+1. Download and extract `H-WoW-Chrome-0.13.4.zip`.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Select **Load unpacked**, then choose the extracted folder containing `manifest.json`.
 4. Pin H-WoW if desired. Use **Reload** on the extension card after replacing its files.
 
-Before updating, land and disable speed and flight with their buttons, or use **Disable all** when available. In 0.13.3, hiding the panel keeps modes running. After replacing the files, reload the extension, refresh the game tab, then open H-WoW. Refreshing the page also clears callbacks left by the previous Firefox extension context.
+Before updating, land and disable speed and flight with their buttons, or use **Disable all** when available. In 0.13.4, hiding the panel keeps modes running. After replacing the files, reload the extension, fully refresh the game tab, then open H-WoW. Firefox's immutable callback from the previous extension context requires a fresh page. A saved installation marker recognises H-WoW's own locked callback when reopening the same page; unknown locked callbacks or unavailable marker storage stop injection.
 
 ## Use
 
@@ -60,7 +60,7 @@ Firefox gameplay support was checked in previous releases on both clients. See t
 Run `node --test tests/*.test.cjs` with Node on your PATH. Build both browser packages with Python 3.9+:
 
 ```sh
-python3 scripts/package.py --output ../release-0.13.3
+python3 scripts/package.py --output ../release-0.13.4
 ```
 
 The script creates browser-specific ZIPs, unpacked folders and `SHA256SUMS.txt` outside the source repository. Chrome receives its own manifest and PNG icons.
@@ -69,21 +69,21 @@ The script creates browser-specific ZIPs, unpacked folders and `SHA256SUMS.txt` 
 
 ## По-русски
 
-**H-WoW 0.13.3** — предварительная версия для настольных Firefox и Chrome. Поддерживает LastHavens WotLK и ShadoPan MoP. Доступны ускорение бега и полёта 1,25–10×, полёт, телепорт по XYZ в пределах текущей карты, автоматическое определение персонажа и переподключение после транспорта и порталов.
+**H-WoW 0.13.4** — предварительная версия для настольных Firefox и Chrome. Поддерживает LastHavens WotLK и ShadoPan MoP. Доступны ускорение бега и полёта 1,25–10×, полёт, телепорт по XYZ в пределах текущей карты, автоматическое определение персонажа и переподключение после транспорта и порталов.
 
-**ShadoPan:** перед внедрением runtime и панели этот релиз заменяет известный callback отправки `Module.nfTakeCheatAlert` функцией, возвращающей пустую строку. Детектор может продолжать добавлять находки в локальную очередь; этот callback больше не забирает и не отправляет их. Другие проверки и телеметрия остаются отдельными механизмами; ранее отправленные сообщения не отзываются. Гарантии незаметности нет. Текущий клиент проверен статически и на тестовой памяти, без внедрения в живую игру на аккаунте. **После обновления или перезагрузки расширения обновите игровую страницу и только затем откройте H-WoW.**
+**ShadoPan:** перед внедрением runtime и панели этот релиз устанавливает пустой callback `Module.nfTakeCheatAlert` как свойство без возможности записи и повторного определения. Текущая страница всё ещё замечает замену, добавляет `alert_hook` и сохраняет неотправленные теги в `localStorage.nfq`. H-WoW не очищает эту очередь; на будущей странице находки могут отправиться с префиксом `p_`, если исходный callback снова заработает. Другие проверки и телеметрия остаются отдельными механизмами; прежние сообщения не отзываются. Гарантии незаметности нет. Проверка статическая и синтетическая, без внедрения на живом аккаунте и записи игровых значений. **После обновления или перезагрузки расширения полностью обновите игровую страницу и только затем откройте H-WoW.** Неизменяемый обработчик прежнего контекста Firefox нельзя исправить на той же странице.
 
-**Установка Firefox:** скачайте `H-WoW-Firefox-0.13.3.zip`, откройте `about:debugging#/runtime/this-firefox`, нажмите **Загрузить временное дополнение…** и выберите ZIP либо `manifest.json` из распакованной папки. После перезапуска Firefox загрузите дополнение снова.
+**Установка Firefox:** скачайте `H-WoW-Firefox-0.13.4.zip`, откройте `about:debugging#/runtime/this-firefox`, нажмите **Загрузить временное дополнение…** и выберите ZIP либо `manifest.json` из распакованной папки. После перезапуска Firefox загрузите дополнение снова.
 
 Перед сохранением точек установите в `about:config` значения `extensions.webextensions.keepStorageOnUninstall` и `extensions.webextensions.keepUuidOnUninstall` в `true`. Используйте тот же профиль Firefox. Удаление временного дополнения при выходе иначе может стереть данные. Постоянный ID дополнения уже указан. [Инструкция Mozilla](https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/).
 
-**Установка Chrome:** скачайте и распакуйте `H-WoW-Chrome-0.13.3.zip`, откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с `manifest.json`. После замены файлов нажмите кнопку обновления на карточке расширения.
+**Установка Chrome:** скачайте и распакуйте `H-WoW-Chrome-0.13.4.zip`, откройте `chrome://extensions`, включите **Режим разработчика**, нажмите **Загрузить распакованное расширение** и выберите папку с `manifest.json`. После замены файлов нажмите кнопку обновления на карточке расширения.
 
-Перед обновлением приземлитесь и выключите скорость и полёт отдельными кнопками либо кнопкой **Выключить всё**, если она доступна. В версии 0.13.3 скрытие панели сохраняет работу режимов. После замены файлов перезагрузите расширение, обновите игровую вкладку и только затем откройте H-WoW. Обновление страницы также убирает callbacks прежнего контекста расширения Firefox.
+Перед обновлением приземлитесь и выключите скорость и полёт отдельными кнопками либо кнопкой **Выключить всё**, если она доступна. В версии 0.13.4 скрытие панели сохраняет работу режимов. После замены файлов перезагрузите расширение, полностью обновите игровую вкладку и только затем откройте H-WoW. Для неизменяемого обработчика прежнего контекста Firefox нужна новая страница. Сохранённая метка установки позволяет узнать собственный заблокированный callback при повторном открытии панели; неизвестный заблокированный callback или недоступное хранилище метки останавливают внедрение.
 
-Войдите персонажем в мир, остановитесь без временных ускорений и откройте H-WoW через меню расширений. LastHavens определяет персонажа по метаданным текущего загрузчика и проверяет структуру WotLK; структура сверена для `ad50558279` и `4deecfe216`. ShadoPan использует проверяемую цепочку ActivePlayer; для `3bc3d80ed` статически подтверждены прежние поля и сдвиг глобальных указателей на `+0x1000`, без проверки в живой игре. Ускорение и полёт включаются отдельными кнопками. После клика мышью по кнопкам действий фокус возвращается игре, чтобы продолжали работать клавиши и вставка из буфера. В полях панели сохраняется обычное редактирование текста.
+Войдите персонажем в мир, остановитесь без временных ускорений и откройте H-WoW через меню расширений. LastHavens определяет персонажа по метаданным текущего загрузчика и проверяет структуру WotLK; структура сверена для `ad50558279` и `4deecfe216`. ShadoPan использует проверяемую цепочку ActivePlayer: для `3bc3d80ed` статически подтверждены прежние поля и сдвиг глобальных указателей на `+0x1000`; в Wasm `13e5ee95a` относительно этой сборки изменена только метка сборки из девяти байт. Проверки в живой игре не было. Ускорение и полёт включаются отдельными кнопками. После клика мышью по кнопкам действий фокус возвращается игре, чтобы продолжали работать клавиши и вставка из буфера. В полях панели сохраняется обычное редактирование текста.
 
-Автопоиск обоих клиентов больше не ограничен списком хешей сборок. ShadoPan принимает ID из 6–64 строчных hex-символов и при недоступном `nfMemory` читает экспортированную память `Module.wasmMemory`. Пары глобальных указателей проверяются с шагом 4 КиБ в пределах ±64 КиБ от исходных адресов; полная проверка владения должна подтвердить ровно одну пару в двух стабильных снимках. Это учитывает сдвиг `+0x1000` в `3bc3d80ed`, но другие изменения метаданных или полей объекта могут потребовать адаптации. Неподтверждённые и неоднозначные данные отклоняются.
+Автопоиск обоих клиентов больше не ограничен списком хешей сборок. ShadoPan принимает ID из 6–64 строчных hex-символов и читает собственные свойства данных в порядке `window.nfMemory`, `window.wasmMemory`, `Module.wasmMemory`. Это позволяет не вызывать геттеры Module; выбранная память по-прежнему проходит нативную проверку типа. Пары глобальных указателей проверяются с шагом 4 КиБ в пределах ±64 КиБ от исходных адресов; полная проверка владения должна подтвердить ровно одну пару в двух стабильных снимках. Другие изменения метаданных или полей объекта могут потребовать адаптации. Глобальный источник памяти на живом аккаунте не проверялся. Неподтверждённые и неоднозначные данные отклоняются.
 
 Панель стала компактнее: её ширина на настольном экране — 300 пикселей. Кнопка **−** сворачивает её в маленькую кнопку H-WoW, а **×** полностью скрывает интерфейс. Ускорение, полёт и подключение к персонажу продолжают работать. Откройте ту же сессию маленькой кнопкой H-WoW или значком расширения: исправное подключение не запускает повторный поиск. **Выключить всё** отключает скорость и полёт, сохраняя подключение.
 

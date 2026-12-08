@@ -1,4 +1,4 @@
-H-WoW for Firefox and Chrome 0.13.3
+H-WoW for Firefox and Chrome 0.13.4
 Experimental prerelease / Предварительный релиз
 
 ENGLISH
@@ -9,17 +9,19 @@ https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
 INSTALLATION
 
-SHADOPAN NOTICE: before injecting the runtime or panel, this release replaces
-the known Module.nfTakeCheatAlert reporting callback with a function returning
-an empty string. The detector may still queue findings locally; this callback
-no longer drains or reports them. Other detection and telemetry remain
-separate, and earlier reports cannot be retracted. Undetected use is not
-guaranteed. The current client was checked statically and with test memory,
-without live-account injection. After updating or reloading the extension,
-refresh the game page before opening H-WoW.
+SHADOPAN NOTICE: before injecting the runtime or panel, this release installs
+an empty Module.nfTakeCheatAlert callback as non-writable and non-configurable.
+The current page still detects the replacement, queues alert_hook, and stores
+unsent tags in localStorage.nfq. H-WoW leaves that queue untouched. A future
+page can send those findings as p_-prefixed tags if the original callback runs
+again. Other detection/telemetry remain separate; previous reports cannot be
+retracted. Undetected use is not guaranteed. Validation is static and synthetic,
+without live-account injection or gameplay writes. After updating or reloading
+the extension, fully refresh the game page before opening H-WoW. An immutable
+callback left by an old Firefox context cannot be repaired in place.
 
-Firefox 109+: download H-WoW-Firefox-0.13.3.zip from
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.3
+Firefox 109+: download H-WoW-Firefox-0.13.4.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.4
 Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
 and select the ZIP or manifest.json from the extracted folder. Repeat after
 restarting Firefox. A normal permanent Firefox installation requires Mozilla
@@ -32,15 +34,18 @@ Reuse the same Firefox profile. Temporary removal at exit can otherwise erase
 storage. H-WoW already includes a stable add-on ID. Mozilla guidance:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: download and extract H-WoW-Chrome-0.13.3.zip. Open
+Chrome 102+: download and extract H-WoW-Chrome-0.13.4.zip. Open
 chrome://extensions, enable Developer mode, click Load unpacked and select
 the extracted folder containing manifest.json. Click Reload on its extension
 card after replacing files during an update.
 
 Before updating, land and disable speed and flight using their buttons, or
-Disable all when available. Hiding or closing the panel in 0.13.3 keeps modes
-running. After replacing files, reload the extension, refresh the game tab,
-then open H-WoW. This also clears callbacks from the previous Firefox context.
+Disable all when available. Hiding or closing the panel in 0.13.4 keeps modes
+running. After replacing files, reload the extension, fully refresh the game
+tab, then open H-WoW. Firefox's immutable callback from the previous extension
+context requires a fresh page. A saved installation marker recognises H-WoW's
+own locked callback when reopening the same page. An unknown read-only/locked
+callback or unavailable marker storage stops initial injection.
 
 CONNECTION AND CONTROLS
 
@@ -55,13 +60,16 @@ for the world. Invalid metadata leaves the connection unavailable.
 
 ShadoPan follows the ActivePlayer chain and checks the MoP object structure.
 Static comparison of 70 relevant functions in 3bc3d80ed found unchanged fields
-and a +0x1000 shift of the manager/player globals. It accepts 6–64 lowercase
-hexadecimal build IDs. Memory is read from the own data property
-Module.wasmMemory when nfMemory is unavailable. Paired global roots are checked
+and a +0x1000 shift of the manager/player globals. In the 13e5ee95a Wasm binary,
+only the earlier binary's nine-byte build label changed; the field layout is
+retained. ShadoPan accepts 6–64 lowercase hexadecimal build IDs. Own data
+properties are read in order: window.nfMemory, window.wasmMemory, then
+Module.wasmMemory. Module getter traps are not invoked, and the selected
+memory still passes the native type check. Paired global roots are checked
 at 4 KiB steps within ±64 KiB of their original addresses; exactly one pair
 must pass the full ownership proof in two stable observations. This bounded
 compatibility heuristic does not cover every future layout change. The new
-build has not been verified in a live game.
+build and native global-memory path have not been verified on a live account.
 Automatic discovery uses a valid build identifier and fresh structure checks
 rather than an allowed-hash list. The panel checks for a character about once
 per second while the game tab is active; background checks may run less often.
@@ -193,34 +201,41 @@ Firefox gameplay support was checked in previous releases on both clients.
 See the current release notes for this version's validation and live checks.
 
 Permissions remain activeTab, scripting and storage. Storage holds the language,
-per-site verified GUID, custom locations and hidden built-in point IDs. There
-is no permanent clipboardRead permission; the optional Paste GUID button uses
+per-site verified GUID, custom locations and hidden built-in point IDs. It also
+holds hwowClientGuardToken, an installation marker used to recognise H-WoW's own
+locked callback when reopening. There is no permanent clipboardRead permission;
+the optional Paste GUID button uses
 the browser's Clipboard API. The extension loads local code only and has
 no telemetry. Chrome runs memory access in the
-page's MAIN world, with an isolated bridge limited to those preferences.
+page's MAIN world, with an isolated bridge limited to language, current-site
+GUID and catalog preferences. The installation marker is handled by background
+code and is not exposed through that bridge.
 
 DEVELOPMENT
 
 Run node --test tests/*.test.cjs with Node on PATH.
 Build both packages using Python 3.9+:
-python3 scripts/package.py --output ../release-0.13.3
+python3 scripts/package.py --output ../release-0.13.4
 The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
 
 РУССКИЙ
 
 УСТАНОВКА
 
-SHADOPAN: перед внедрением runtime и панели этот релиз заменяет известный
-callback отправки Module.nfTakeCheatAlert функцией с результатом в виде
-пустой строки. Детектор может продолжать добавлять находки в локальную
-очередь; этот callback больше не забирает и не отправляет их. Другие проверки
-и телеметрия остаются отдельными механизмами; прежние сообщения не отзываются.
-Гарантии незаметности нет. Текущий клиент проверен статически и на тестовой
-памяти, без внедрения в живую игру на аккаунте. После обновления или
-перезагрузки расширения обнови игровую страницу и только затем открой H-WoW.
+SHADOPAN: перед внедрением runtime и панели этот релиз устанавливает пустой
+callback Module.nfTakeCheatAlert как свойство без возможности записи и
+повторного определения. Текущая страница всё ещё замечает замену, добавляет
+alert_hook и сохраняет неотправленные теги в localStorage.nfq. H-WoW не очищает
+эту очередь. На будущей странице находки могут отправиться с префиксом p_,
+если исходный callback снова заработает. Другие проверки и телеметрия остаются
+отдельными механизмами; прежние сообщения не отзываются. Гарантии незаметности
+нет. Проверка статическая и синтетическая, без внедрения на живом аккаунте и
+записи игровых значений. После обновления или перезагрузки расширения полностью
+обнови игровую страницу и затем открой H-WoW. Неизменяемый обработчик прежнего
+контекста Firefox нельзя исправить на той же странице.
 
-Firefox 109+: скачай H-WoW-Firefox-0.13.3.zip из релиза
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.3
+Firefox 109+: скачай H-WoW-Firefox-0.13.4.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.4
 Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
 дополнение» и выбери ZIP либо manifest.json из распакованной папки.
 После перезапуска Firefox загрузи дополнение снова.
@@ -232,16 +247,19 @@ extensions.webextensions.keepUuidOnUninstall
 иначе может стереть данные. Постоянный ID дополнения уже указан. Mozilla:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.3.zip. Открой
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.4.zip. Открой
 chrome://extensions, включи «Режим разработчика», нажми «Загрузить
 распакованное расширение» и выбери папку с manifest.json.
 После замены файлов нажми обновление на карточке расширения.
 
 Перед обновлением приземлись и выключи скорость и полёт отдельными кнопками
-либо кнопкой «Выключить всё», если она доступна. В версии 0.13.3 скрытие
+либо кнопкой «Выключить всё», если она доступна. В версии 0.13.4 скрытие
 и закрытие панели сохраняют работу режимов. После замены файлов перезагрузи
-расширение, обнови игровую вкладку и только затем открой H-WoW. Это также
-убирает callbacks прежнего контекста расширения Firefox.
+расширение, полностью обнови игровую вкладку и только затем открой H-WoW.
+Для неизменяемого обработчика прежнего контекста Firefox нужна новая страница.
+Сохранённая метка установки позволяет узнать собственный заблокированный
+callback при повторном открытии панели. Неизвестный read-only/заблокированный
+callback или недоступное хранилище метки останавливают первое внедрение.
 
 ПОДКЛЮЧЕНИЕ
 
@@ -258,12 +276,15 @@ ad50558279 и 4deecfe216. Автопоиск больше не привязан 
 ShadoPan использует цепочку ActivePlayer и проверяет структуру MoP.
 Статическое сравнение 70 относящихся к ней функций сборки 3bc3d80ed показало
 прежние поля и сдвиг глобальных указателей менеджера/персонажа на +0x1000.
-Принимаются ID сборки из 6–64 строчных hex-символов. При недоступном nfMemory
-читается собственное свойство данных Module.wasmMemory. Пары глобальных
+В Wasm 13e5ee95a относительно этой сборки изменена только метка сборки из
+девяти байт; поля остались прежними. Принимаются ID из 6–64 строчных hex-символов.
+Собственные свойства данных читаются в порядке window.nfMemory,
+window.wasmMemory, Module.wasmMemory. Геттеры Module не вызываются;
+выбранная память по-прежнему проходит нативную проверку типа. Пары глобальных
 указателей проверяются с шагом 4 КиБ в пределах ±64 КиБ от исходных адресов.
 Полная проверка владения должна подтвердить ровно одну пару в двух стабильных
 снимках. Этот ограниченный поиск не покрывает все будущие изменения структуры.
-Новая сборка в живой игре не проверялась.
+Новая сборка и глобальный источник памяти на живом аккаунте не проверялись.
 Автопоиск принимает корректный ID и заново проверяет структуру вместо списка
 разрешённых хешей. В активной игровой вкладке проверка идёт примерно раз
 в секунду; в фоне проверки могут идти реже. После транспорта или портала
@@ -371,6 +392,9 @@ ShadoPan отдельные каталоги. Фильтры текущей ка
 
 Разрешения прежние: activeTab, scripting и storage. Сохраняются язык,
 проверенный GUID, свои точки и скрытые стандартные точки отдельно для
-каждого сайта. Постоянного разрешения clipboardRead нет.
+каждого сайта. Дополнительно хранится hwowClientGuardToken — метка установки
+для распознавания собственного заблокированного callback при повторном открытии.
+Она обрабатывается фоновым кодом и не доступна через bridge настроек Chrome.
+Постоянного разрешения clipboardRead нет.
 Само расширение использует локальный код, не загружает удалённые скрипты
 и не отправляет телеметрию. Это не отключает телеметрию игрового клиента.
