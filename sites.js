@@ -32,19 +32,22 @@
   function build(document, site = current()) {
     const origin = origins[site?.id];
     if (!origin || !document) return '';
+    const profiles = globalThis.HWoWProfiles ||
+      (typeof module !== 'undefined' && module.exports ? require('./profiles.js') : null);
+    if (!profiles) return '';
     // Identify the script actually loaded before falling back to page metadata.
     for (const script of document.scripts || []) {
       if (!script.src) continue;
       try {
         const url = new URL(script.src, `${origin}/`);
         if (url.origin !== origin || url.username || url.password) continue;
-        const match = url.pathname.match(/^\/builds\/([a-f0-9]{10,64})\/(?:Wow|wow)\.js$/);
-        if (match) return match[1];
+        const match = url.pathname.match(/^\/builds\/([a-f0-9]{6,64})\/(?:Wow|wow)\.js$/);
+        if (match && profiles.isBuild(site.profileId, match[1])) return match[1];
       } catch (_) { /* Inline or malformed script references provide no build. */ }
     }
     if (site.id === 'shadopan') {
       const value = document.querySelector('meta[name="nf-build"]')?.content;
-      if (typeof value === 'string' && /^[a-f0-9]{10,64}$/.test(value)) return value;
+      if (profiles.isBuild(site.profileId, value)) return value;
     }
     return '';
   }

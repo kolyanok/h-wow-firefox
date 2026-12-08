@@ -19,9 +19,19 @@
     const site = sites.current();
     if (!site) throw new Error('Открой поддерживаемую страницу игры.');
     const descriptor = Object.getOwnPropertyDescriptor(page, site.memoryName);
-    if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.value)
-      throw new Error('Память игры пока не найдена. Дождись загрузки игрового мира.');
-    return descriptor.value;
+    if (descriptor && Object.hasOwn(descriptor, 'value') && descriptor.value) return descriptor.value;
+    // New ShadoPan loaders keep nfMemory private, but Emscripten still publishes
+    // the same memory as a runtime Module data property. Never invoke page getters.
+    if (site.id === 'shadopan') {
+      const moduleDescriptor = Object.getOwnPropertyDescriptor(page, 'Module');
+      const module = moduleDescriptor && Object.hasOwn(moduleDescriptor, 'value') ? moduleDescriptor.value : null;
+      if (module && (typeof module === 'object' || typeof module === 'function')) {
+        const memoryDescriptor = Object.getOwnPropertyDescriptor(module, 'wasmMemory');
+        if (memoryDescriptor && Object.hasOwn(memoryDescriptor, 'value') && memoryDescriptor.value)
+          return memoryDescriptor.value;
+      }
+    }
+    throw new Error('Память игры пока не найдена. Дождись загрузки игрового мира.');
   }
 
   function getBuffer(memory) {
@@ -83,7 +93,7 @@
       const memory = this.provider();
       const buffer = getBuffer(memory);
       this.memory = memory;
-      this.report = { version: '0.13.1', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
+      this.report = { version: '0.13.2', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
         shared: typeof SharedArrayBuffer !== 'undefined' &&
           Object.prototype.toString.call(buffer) === '[object SharedArrayBuffer]',
         speedCandidates: [], guidMatches: [], descriptorCandidates: [], complete: false };

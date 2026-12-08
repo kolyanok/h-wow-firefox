@@ -60,7 +60,14 @@
     return get(session?.layout?.id);
   }
 
-  const api = Object.freeze({ get, forSession });
+  function isBuild(id, value) {
+    if (typeof id !== 'string' || !Object.hasOwn(layouts, id) || typeof value !== 'string') return false;
+    // The ShadoPan loader accepts short hexadecimal build IDs. A build ID only
+    // identifies the loader; fresh ownership and structure checks still grant features.
+    return (id === 'shadopan-mop-layout-v1' ? /^[a-f0-9]{6,64}$/ : /^[a-f0-9]{10,64}$/).test(value);
+  }
+
+  const api = Object.freeze({ get, forSession, isBuild });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.defineProperty(globalThis, 'HWoWProfiles', { value: api });
 })();

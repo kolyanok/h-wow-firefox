@@ -54,7 +54,7 @@
       const FLYING = layout.flyingMask;
       const FLIGHT_MASK = CAN_FLY | FLYING;
       const ON_TRANSPORT = layout.transportMask;
-      if (typeof build !== 'string' || !/^[a-f0-9]{10,64}$/.test(build))
+      if (!profiles().isBuild(layout.id, build))
         throw new Error('Не удалось определить корректный идентификатор сборки.');
       const flagsOffset = relativeOffset === undefined ? layout.flags : relativeOffset;
       if (!Number.isInteger(flagsOffset) || flagsOffset % 4 || flagsOffset < -4096 || flagsOffset > -4)

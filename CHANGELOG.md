@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.2
+
+- Fixed ShadoPan build identification for short hexadecimal IDs, including `3bc3d80ed`. One shared per-profile validator is used by detection, diagnostics, speed, flight and teleport; ShadoPan accepts 6–64 characters and LastHavens retains 10–64.
+- Added own-data `Module.wasmMemory` access for ShadoPan loaders that keep `nfMemory` private. Page getters are not invoked.
+- Added bounded paired-root relocation checks for ShadoPan's ActivePlayer chain. Roots at 4 KiB steps within ±64 KiB require a unique complete ownership proof in two stable observations; the `+0x1000` relocation in `3bc3d80ed` was confirmed statically. Other future layout changes can still require adaptation.
+- Added regression coverage for short IDs, memory access and relocated ownership roots. The new game build was checked statically and with test memory, without live-account injection.
+- The current ShadoPan client explicitly detects H-WoW and reports detections to server logs/GM review. This compatibility release does not bypass that detector. Browser permissions and saved catalog format are unchanged.
+
+По-русски:
+
+- Исправлено определение коротких hex-ID ShadoPan, включая `3bc3d80ed`. Общая проверка используется в автопоиске, диагностике, скорости, полёте и телепорте: ShadoPan принимает 6–64 символа, LastHavens сохраняет 10–64.
+- Для загрузчика ShadoPan с приватным `nfMemory` добавлено чтение собственного свойства данных `Module.wasmMemory`. Геттеры страницы не вызываются.
+- Добавлена проверка пар глобальных указателей ActivePlayer с шагом 4 КиБ в пределах ±64 КиБ. Полная проверка владения должна подтвердить ровно одну пару в двух стабильных снимках; сдвиг `+0x1000` в `3bc3d80ed` подтверждён статически. Другие будущие изменения структуры могут потребовать адаптации.
+- Добавлены регрессии коротких ID, доступа к памяти и смещения указателей. Новая сборка проверена статически и на тестовой памяти, без внедрения в живую игру на аккаунте.
+- Текущий клиент ShadoPan явно обнаруживает H-WoW и передаёт обнаружение на сервер для логов и проверки GM. Этот релиз исправляет совместимость и не обходит детектор. Разрешения браузера и формат каталога не изменились.
+
 ## 0.13.1
 
 - Fixed Firefox custom-catalog loading that could fail with `Permission denied to access property "then"`.

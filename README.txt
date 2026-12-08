@@ -1,4 +1,4 @@
-H-WoW for Firefox and Chrome 0.13.1
+H-WoW for Firefox and Chrome 0.13.2
 Experimental prerelease / Предварительный релиз
 
 ENGLISH
@@ -9,8 +9,13 @@ https://play.shadopan.com/ — MoP 5.4.8 (18414)
 
 INSTALLATION
 
-Firefox 109+: download H-WoW-Firefox-0.13.1.zip from
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.1
+SHADOPAN NOTICE: current client 3bc3d80ed explicitly detects H-WoW and reports
+detections to server logs/GM review. This compatibility patch does not bypass
+that detector. The new build was checked statically and with test memory;
+H-WoW was not injected into a live game account for verification.
+
+Firefox 109+: download H-WoW-Firefox-0.13.2.zip from
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.2
 Open about:debugging#/runtime/this-firefox, click Load Temporary Add-on,
 and select the ZIP or manifest.json from the extracted folder. Repeat after
 restarting Firefox. A normal permanent Firefox installation requires Mozilla
@@ -23,13 +28,13 @@ Reuse the same Firefox profile. Temporary removal at exit can otherwise erase
 storage. H-WoW already includes a stable add-on ID. Mozilla guidance:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: download and extract H-WoW-Chrome-0.13.1.zip. Open
+Chrome 102+: download and extract H-WoW-Chrome-0.13.2.zip. Open
 chrome://extensions, enable Developer mode, click Load unpacked and select
 the extracted folder containing manifest.json. Click Reload on its extension
 card after replacing files during an update.
 
 Before updating, land and disable speed and flight using their buttons, or
-Disable all when available. Hiding or closing the panel in 0.13.1 keeps modes
+Disable all when available. Hiding or closing the panel in 0.13.2 keeps modes
 running. Refresh the extension and game tab after replacing the files.
 
 CONNECTION AND CONTROLS
@@ -43,14 +48,19 @@ rebuilds can work while the metadata format and object layout stay compatible;
 changes to either may require adaptation. If metadata is still loading, wait
 for the world. Invalid metadata leaves the connection unavailable.
 
-ShadoPan follows the verified ActivePlayer chain and checks the MoP object
-structure. Layouts have been checked for ff0e47602830 and 5352a13c4145. Its
-verified PE global addresses remain stable across these compiler rebuilds.
-Automatic discovery for both clients accepts a valid loader build identifier
-and fresh structure checks rather than a list of allowed hashes. A changed
-memory layout or object structure still requires adaptation. The panel checks
-for a character about once per second while the game tab is active; background
-checks may run less often. Speed and flight use their own buttons.
+ShadoPan follows the ActivePlayer chain and checks the MoP object structure.
+Static comparison of 70 relevant functions in 3bc3d80ed found unchanged fields
+and a +0x1000 shift of the manager/player globals. It accepts 6–64 lowercase
+hexadecimal build IDs. Memory is read from the own data property
+Module.wasmMemory when nfMemory is unavailable. Paired global roots are checked
+at 4 KiB steps within ±64 KiB of their original addresses; exactly one pair
+must pass the full ownership proof in two stable observations. This bounded
+compatibility heuristic does not cover every future layout change. The new
+build has not been verified in a live game.
+Automatic discovery uses a valid build identifier and fresh structure checks
+rather than an allowed-hash list. The panel checks for a character about once
+per second while the game tab is active; background checks may run less often.
+Speed and flight use their own buttons.
 
 PANEL CONTROLS
 
@@ -149,8 +159,8 @@ is absent. Metadata that is present but invalid never selects this fallback.
 
 Fresh object structure must match the relevant WotLK or MoP profile. A changed
 layout requires adaptation. Cached success or a known loader hash does not
-bypass checks. ShadoPan keeps its verified PE global addresses and validates
-the current ActivePlayer chain and object structure on every discovery.
+bypass checks. ShadoPan requires one structurally confirmed pair of global
+roots and validates the current ActivePlayer chain on every discovery.
 
 DIAGNOSTICS AND DATA
 
@@ -188,15 +198,20 @@ DEVELOPMENT
 
 Run node --test tests/*.test.cjs with Node on PATH.
 Build both packages using Python 3.9+:
-python3 scripts/package.py --output ../release-0.13.1
+python3 scripts/package.py --output ../release-0.13.2
 The output contains separate ZIPs, unpacked folders and SHA256SUMS.txt.
 
 РУССКИЙ
 
 УСТАНОВКА
 
-Firefox 109+: скачай H-WoW-Firefox-0.13.1.zip из релиза
-https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.1
+SHADOPAN: текущий клиент 3bc3d80ed явно обнаруживает H-WoW и передаёт
+обнаружение на сервер для логов и проверки GM. Этот патч исправляет
+совместимость и не обходит детектор. Новая сборка проверена статически
+и на тестовой памяти; H-WoW не внедрялся в живую игру на аккаунте.
+
+Firefox 109+: скачай H-WoW-Firefox-0.13.2.zip из релиза
+https://github.com/kolyanok/h-wow-firefox/releases/tag/v0.13.2
 Открой about:debugging#/runtime/this-firefox, нажми «Загрузить временное
 дополнение» и выбери ZIP либо manifest.json из распакованной папки.
 После перезапуска Firefox загрузи дополнение снова.
@@ -208,13 +223,13 @@ extensions.webextensions.keepUuidOnUninstall
 иначе может стереть данные. Постоянный ID дополнения уже указан. Mozilla:
 https://extensionworkshop.com/documentation/develop/testing-persistent-and-restart-features/
 
-Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.1.zip. Открой
+Chrome 102+: скачай и распакуй H-WoW-Chrome-0.13.2.zip. Открой
 chrome://extensions, включи «Режим разработчика», нажми «Загрузить
 распакованное расширение» и выбери папку с manifest.json.
 После замены файлов нажми обновление на карточке расширения.
 
 Перед обновлением приземлись и выключи скорость и полёт отдельными кнопками
-либо кнопкой «Выключить всё», если она доступна. В версии 0.13.1 скрытие
+либо кнопкой «Выключить всё», если она доступна. В версии 0.13.2 скрытие
 и закрытие панели сохраняют работу режимов. После замены файлов обнови
 расширение и игровую вкладку.
 
@@ -230,15 +245,20 @@ ad50558279 и 4deecfe216. Автопоиск больше не привязан 
 Изменение формата или смещений требует адаптации. Если метаданные пока
 не готовы, дождись загрузки мира. Неподтверждённые данные не используются.
 
-ShadoPan использует проверяемую цепочку ActivePlayer и структуру MoP.
-Структура сверена для ff0e47602830 и 5352a13c4145; глобальные адреса PE
-сохранились между этими пересборками компилятора. Автопоиск обоих клиентов
-принимает корректный идентификатор сборки и заново проверяет структуру
-вместо ограничения списком хешей. Изменение расположения памяти или полей
-объекта по-прежнему требует адаптации. В активной игровой вкладке панель
-проверяет подключение примерно раз в секунду; в фоне проверки могут идти
-реже. После транспорта или портала панель дожидается загрузки мира.
-Множитель сохраняется; игровые функции включаются кнопками.
+ShadoPan использует цепочку ActivePlayer и проверяет структуру MoP.
+Статическое сравнение 70 относящихся к ней функций сборки 3bc3d80ed показало
+прежние поля и сдвиг глобальных указателей менеджера/персонажа на +0x1000.
+Принимаются ID сборки из 6–64 строчных hex-символов. При недоступном nfMemory
+читается собственное свойство данных Module.wasmMemory. Пары глобальных
+указателей проверяются с шагом 4 КиБ в пределах ±64 КиБ от исходных адресов.
+Полная проверка владения должна подтвердить ровно одну пару в двух стабильных
+снимках. Этот ограниченный поиск не покрывает все будущие изменения структуры.
+Новая сборка в живой игре не проверялась.
+Автопоиск принимает корректный ID и заново проверяет структуру вместо списка
+разрешённых хешей. В активной игровой вкладке проверка идёт примерно раз
+в секунду; в фоне проверки могут идти реже. После транспорта или портала
+панель дожидается загрузки мира. Множитель сохраняется; функции включаются
+кнопками.
 
 Оба клиента обычно находят GUID автоматически. Если автопоиск недоступен,
 например не определён идентификатор сборки загрузчика, ручное поле остаётся
@@ -342,4 +362,5 @@ ShadoPan отдельные каталоги. Фильтры текущей ка
 Разрешения прежние: activeTab, scripting и storage. Сохраняются язык,
 проверенный GUID, свои точки и скрытые стандартные точки отдельно для
 каждого сайта. Постоянного разрешения clipboardRead нет.
-Код локальный, удалённые скрипты не загружаются, телеметрии нет.
+Само расширение использует локальный код, не загружает удалённые скрипты
+и не отправляет телеметрию. Это не отключает телеметрию игрового клиента.

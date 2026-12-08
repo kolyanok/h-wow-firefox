@@ -69,7 +69,7 @@
 
   function prepare(session, guidText, build) {
     const layout = profiles().forSession(session);
-    if (typeof build !== 'string' || !/^[a-f0-9]{10,64}$/.test(build))
+    if (!profiles().isBuild(layout.id, build))
       throw new Error('Не удалось определить корректный идентификатор сборки.');
     if (!session || typeof session.view !== 'function' || !session.memory ||
         !session.report?.complete || !session.report.guidProvided || session.report.truncated)

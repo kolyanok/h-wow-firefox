@@ -52,6 +52,26 @@ test('profile layouts and their offset arrays are immutable', () => {
   assert.deepEqual(mop.descriptorPointers, [-2216, -92]);
 });
 
+test('build identifiers follow the selected client profile without coercion', () => {
+  const mop = 'shadopan-mop-layout-v1';
+  const wotlk = 'lasthavens-wotlk-layout-v1';
+  for (const build of ['abcdef', '3bc3d80ed', 'a'.repeat(10), BUILD, 'a'.repeat(64)])
+    assert.equal(profiles.isBuild(mop, build), true, build);
+  for (const build of ['a'.repeat(10), BUILD, 'a'.repeat(64)])
+    assert.equal(profiles.isBuild(wotlk, build), true, build);
+  for (const build of ['abcdef', '3bc3d80ed'])
+    assert.equal(profiles.isBuild(wotlk, build), false, build);
+  const coercion = { toString() { throw new Error('must not coerce'); } };
+  for (const profile of [mop, wotlk]) {
+    for (const build of [undefined, null, {}, coercion, 1234567890, '', 'abcde',
+      '3BC3D80ED', 'g'.repeat(10), 'a'.repeat(65), ' 3bc3d80ed',
+      '3bc3d80ed ', '3bc3d80ed\n'])
+      assert.equal(profiles.isBuild(profile, build), false);
+  }
+  for (const profile of [undefined, null, {}, coercion, [], '', 'unknown', '__proto__', 'constructor'])
+    assert.equal(profiles.isBuild(profile, BUILD), false);
+});
+
 for (const shared of [false, true]) {
   test(`MoP captures its own descriptor format and both position copies (${shared ? 'shared' : 'ordinary'})`, async () => {
     const { session, memory, layout } = await fixture(shared);

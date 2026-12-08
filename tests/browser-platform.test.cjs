@@ -277,6 +277,120 @@ test('MAIN memory access is explicit, branded and never invokes a game memory ge
   assert.throws(() => new main.context.HWoWMemory.Session().connect());
 });
 
+function moduleMemoryWorld(mode, url = SHADO) {
+  const world = pageWorld(url);
+  Object.assign(world.context, {
+    WebAssembly, DataView, SharedArrayBuffer,
+    HWoWProfiles: require('../profiles.js'), HWoWLocalPlayer: require('../local-player.js'),
+    ...(mode === 'MAIN' ? { HWoWPlatform: { mainWorld: true } } : {})
+  });
+  const page = mode === 'MAIN' ? world.window : {};
+  if (mode !== 'MAIN') world.window.wrappedJSObject = page;
+  run(world.context, 'engine.js');
+  return { ...world, page, session: () => new world.context.HWoWMemory.Session() };
+}
+
+for (const mode of ['MAIN', 'Firefox wrapped']) {
+  test(`${mode}: ShadoPan connects through its own-data Module.wasmMemory export`, () => {
+    const world = moduleMemoryWorld(mode);
+    const memory = new WebAssembly.Memory({ initial: 2 });
+    world.page.Module = Object.assign(Object.create(null), { wasmMemory: memory });
+    const session = world.session();
+    assert.equal(session.connect().bytes, memory.buffer.byteLength);
+    assert.equal(session.memory, memory);
+    assert.equal(session.view(), memory.buffer);
+  });
+
+  test(`${mode}: the legacy nfMemory export keeps priority over Module.wasmMemory`, () => {
+    const world = moduleMemoryWorld(mode);
+    const legacy = new WebAssembly.Memory({ initial: 1 });
+    const current = new WebAssembly.Memory({ initial: 2 });
+    world.page.nfMemory = legacy;
+    world.page.Module = { wasmMemory: current };
+    const session = world.session();
+    assert.equal(session.connect().bytes, legacy.buffer.byteLength);
+    assert.equal(session.memory, legacy);
+    let moduleGets = 0;
+    Object.defineProperty(world.page, 'Module', { configurable: true, get() { moduleGets++; throw new Error('page getter'); } });
+    assert.equal(world.session().connect().bytes, legacy.buffer.byteLength);
+    assert.equal(moduleGets, 0);
+  });
+
+  test(`${mode}: LastHavens never adopts the ShadoPan Module memory fallback`, () => {
+    const world = moduleMemoryWorld(mode, LAST);
+    const memory = new WebAssembly.Memory({ initial: 1 });
+    world.page.Module = { wasmMemory: memory };
+    assert.throws(() => world.session().connect(), /Память игры пока не найдена/);
+    world.page.wasmMemory = memory;
+    const session = world.session();
+    assert.equal(session.connect().bytes, memory.buffer.byteLength);
+    assert.equal(session.memory, memory);
+  });
+
+  test(`${mode}: reading Module memory invokes neither page nor module accessors`, () => {
+    const world = moduleMemoryWorld(mode);
+    const memory = new WebAssembly.Memory({ initial: 1 });
+    let outerGets = 0, innerGets = 0;
+    Object.defineProperty(world.page, 'Module', { configurable: true, get() { outerGets++; return { wasmMemory: memory }; } });
+    assert.throws(() => world.session().connect());
+    assert.equal(outerGets, 0);
+    const module = {};
+    Object.defineProperty(module, 'wasmMemory', { get() { innerGets++; return memory; } });
+    Object.defineProperty(world.page, 'Module', { configurable: true, value: module });
+    assert.throws(() => world.session().connect());
+    assert.equal(innerGets, 0);
+    assert.equal(outerGets, 0);
+  });
+
+  test(`${mode}: Module and wasmMemory must both be own data properties`, () => {
+    const world = moduleMemoryWorld(mode);
+    const memory = new WebAssembly.Memory({ initial: 1 });
+    Object.setPrototypeOf(world.page, { Module: { wasmMemory: memory } });
+    assert.throws(() => world.session().connect());
+    world.page.Module = Object.create({ wasmMemory: memory });
+    assert.throws(() => world.session().connect());
+    world.page.Module = { wasmMemory: memory };
+    assert.equal(world.session().connect().bytes, memory.buffer.byteLength);
+  });
+
+  test(`${mode}: Module fallback still requires a branded WebAssembly.Memory and never reads a fake buffer`, () => {
+    const world = moduleMemoryWorld(mode);
+    const memory = new WebAssembly.Memory({ initial: 1 });
+    let bufferGets = 0;
+    const fake = { get buffer() { bufferGets++; return memory.buffer; } };
+    world.page.Module = { wasmMemory: fake };
+    const session = world.session();
+    assert.throws(() => session.connect(), /WebAssembly/);
+    assert.equal(session.memory, null);
+    assert.equal(bufferGets, 0);
+    // A malformed legacy export must also fail its brand check rather than
+    // silently switching ownership to another memory visible through Module.
+    world.page.nfMemory = fake;
+    world.page.Module = { wasmMemory: memory };
+    assert.throws(() => world.session().connect(), /WebAssembly/);
+    assert.equal(bufferGets, 0);
+  });
+
+  test(`${mode}: Module wrapper replacement preserves binding but a new memory invalidates it`, () => {
+    const world = moduleMemoryWorld(mode);
+    const first = new WebAssembly.Memory({ initial: 1 });
+    const replacement = new WebAssembly.Memory({ initial: 2 });
+    world.page.Module = { wasmMemory: first };
+    const session = world.session();
+    session.connect();
+    const generation = session.generation;
+    world.page.Module = { wasmMemory: first };
+    assert.equal(session.view(), first.buffer);
+    assert.equal(session.generation, generation);
+    world.page.Module.wasmMemory = replacement;
+    assert.throws(() => session.view(), /перезапущена|заново/i);
+    assert.equal(session.memory, null);
+    assert.ok(session.generation > generation);
+    assert.equal(session.connect().bytes, replacement.buffer.byteLength);
+    assert.equal(session.memory, replacement);
+  });
+}
+
 function backgroundFixture(chrome = false, liveURL = SHADO, failFiles = false) {
   const scripts = [];
   const imports = [];

@@ -13,10 +13,11 @@
       minimumBytes: 0x65b89c + 128, descriptorOffset: 8,
       managerGuidOffset: 192, managerMapOffset: 200 })
   });
-  // These MoP addresses belong to the original 5.4.8 client image, not the loader build.
-  // Named active-player getters in both old and rebuilt modules use these same globals.
+  // Original MoP image roots; later images may relocate both globals by whole pages.
+  // Search only this bounded page-aligned window, retaining the full ownership proof.
   const MOP_MANAGER_POINTER = 0x15d57c4;
   const MOP_PLAYER_POINTER = 0x162049c;
+  const MOP_ROOT_RANGE = 0x10000;
   // Legacy LastHavens globals are used only for ad50558279 without published metadata.
   const THREAD_HEAD = 0x65b89c;
   const GAME_THREAD_ID = 0x3034d4;
@@ -28,7 +29,9 @@
 
   function supports(profileId, build) {
     if (typeof profileId !== 'string' || typeof build !== 'string') return false;
-    return Object.hasOwn(ownershipProfiles, profileId) && /^[a-f0-9]{10,64}$/.test(build);
+    const profileAPI = globalThis.HWoWProfiles ||
+      (typeof module !== 'undefined' && module.exports ? require('./profiles.js') : null);
+    return Object.hasOwn(ownershipProfiles, profileId) && profileAPI?.isBuild(profileId, build) === true;
   }
 
   function bufferInfo(buffer) {
@@ -95,9 +98,23 @@
     }
 
     function mopSnapshot() {
-      const manager = pointer(MOP_MANAGER_POINTER, config.managerMapOffset + 4);
-      const player = pointer(MOP_PLAYER_POINTER, speedOffset + 36);
-      return characterSnapshot(manager, player);
+      let selected = null, originalError;
+      for (let shift = -MOP_ROOT_RANGE; shift <= MOP_ROOT_RANGE; shift += 0x1000) {
+        let candidate;
+        try {
+          const manager = pointer(MOP_MANAGER_POINTER + shift, config.managerMapOffset + 4);
+          const player = pointer(MOP_PLAYER_POINTER + shift, speedOffset + 36);
+          candidate = characterSnapshot(manager, player);
+          validate(candidate);
+        } catch (error) {
+          if (shift === 0) originalError = error;
+          continue;
+        }
+        if (selected) throw new Error('Найдено несколько объектов активного персонажа.');
+        selected = { ...candidate, rootShift: shift };
+      }
+      if (!selected) throw originalError || new Error('Активный персонаж пока недоступен. Войди персонажем в игровой мир.');
+      return selected;
     }
 
     function gameThread() {
