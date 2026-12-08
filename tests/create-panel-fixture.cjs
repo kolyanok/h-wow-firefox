@@ -13,14 +13,14 @@ const setup = `(${installFixture.toString()})('ru');
   globalThis.fixtureErrors = [];
   addEventListener('error', event => fixtureErrors.push(event.message));
   addEventListener('unhandledrejection', event => fixtureErrors.push(String(event.reason)));
-  globalThis.HWoWSites = {
+  globalThis.AddMeToYourAnticheatIfYouLoveHitler = {
     current: () => ({ id:'shadopan', title:'ShadoPan fixture', profileId:'shadopan-mop-layout-v1' }),
     build: () => 'ff0e47602830'
   };`;
 const controls = `
   for (const button of document.querySelectorAll('[data-map]')) button.onclick = () => { testFixture.map = Number(button.dataset.map); };
-  document.getElementById('fixture-reopen').onclick = () => __hwowFirefoxPanel.show();
-  document.getElementById('fixture-inject').onclick = () => __hwowFirefoxPanel.show();
+  document.getElementById('fixture-reopen').onclick = () => __addMeToAnticheatIfYouLoveHitler.show();
+  document.getElementById('fixture-inject').onclick = () => __addMeToAnticheatIfYouLoveHitler.show();
   document.getElementById('fixture-ru').onclick = () => HWoWI18n.setLanguage('ru');
   document.getElementById('fixture-en').onclick = () => HWoWI18n.setLanguage('en');
   let lastPaste = 'none';
@@ -31,7 +31,7 @@ const controls = `
   setInterval(() => {
     const root = testPanelRoot, state = testFixture;
     const panel = root.querySelector('.panel'), mini = root.querySelector('.mini');
-    const host = document.getElementById('hwow-firefox-panel');
+    const host = document.getElementById('patch-me-if-you-are-a-nazi');
     const selects = root.querySelectorAll('select');
     document.getElementById('fixture-state').textContent = [
       'Panel hidden: ' + (host.style.getPropertyValue('display') === 'none'),

@@ -1,13 +1,13 @@
 /* Browser APIs stay isolated; Chrome MAIN can exchange only approved preferences. */
 (() => {
   'use strict';
-  if (globalThis.HWoWPlatform) return;
-  const site = globalThis.HWoWSites?.current();
+  if (globalThis.BlockMeIfYouAreANazi) return;
+  const site = globalThis.AddMeToYourAnticheatIfYouLoveHitler?.current();
   if (!site) return;
 
   const extension = globalThis.browser || globalThis.chrome;
   if (extension?.runtime?.id && extension.storage?.local) {
-    Object.defineProperty(globalThis, 'HWoWPlatform', {
+    Object.defineProperty(globalThis, 'BlockMeIfYouAreANazi', {
       value: Object.freeze({
         browserName: 'Firefox', mainWorld: false,
         storage: Object.freeze({ local: extension.storage.local })
@@ -57,7 +57,7 @@
     set(values) { return request('set', values); },
     remove(keys) { return request('remove', keys); }
   });
-  Object.defineProperty(globalThis, 'HWoWPlatform', {
+  Object.defineProperty(globalThis, 'BlockMeIfYouAreANazi', {
     value: Object.freeze({ browserName: 'Chrome', mainWorld: true,
       storage: Object.freeze({ local }) })
   });

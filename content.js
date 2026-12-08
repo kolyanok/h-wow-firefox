@@ -1,18 +1,18 @@
 (() => {
   'use strict';
-  const site = globalThis.HWoWSites?.current();
+  const site = globalThis.AddMeToYourAnticheatIfYouLoveHitler?.current();
   if (!site) return;
-  if (globalThis.__hwowFirefoxPanel) { globalThis.__hwowFirefoxPanel.show(); return; }
-  if (!globalThis.HWoWMemory) throw new Error('Не загружен модуль подключения.');
+  if (globalThis.__addMeToAnticheatIfYouLoveHitler) { globalThis.__addMeToAnticheatIfYouLoveHitler.show(); return; }
+  if (!globalThis.PatchMeIfYouAreANazi) throw new Error('Не загружен модуль подключения.');
 
-  const session = new HWoWMemory.Session();
-  const browserName = HWoWPlatform.browserName;
-  const storage = HWoWPlatform.storage.local;
+  const session = new PatchMeIfYouAreANazi.Session();
+  const browserName = BlockMeIfYouAreANazi.browserName;
+  const storage = BlockMeIfYouAreANazi.storage.local;
   const catalogStore = HWoWCustomLocationStore.create(storage, `hwowLocations.${site.id}`);
-  const automaticGuid = HWoWLocalPlayer.supports(site.profileId, HWoWSites.build(document, site));
-  document.getElementById('hwow-firefox-panel')?.remove();
+  const automaticGuid = HWoWLocalPlayer.supports(site.profileId, AddMeToYourAnticheatIfYouLoveHitler.build(document, site));
+  document.getElementById('patch-me-if-you-are-a-nazi')?.remove();
   const host = document.createElement('div');
-  host.id = 'hwow-firefox-panel';
+  host.id = 'patch-me-if-you-are-a-nazi';
   host.style.cssText = 'all:initial!important;position:fixed!important;top:12px!important;right:12px!important;z-index:2147483647!important;';
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
@@ -58,7 +58,7 @@
   minimize.setAttribute('aria-label', 'Свернуть панель'); minimize.title = 'Свернуть панель';
   const close = el('button', '×', header, 'window-control close');
   close.setAttribute('aria-label', 'Скрыть панель'); close.title = 'Скрыть панель';
-  el('div', `${site.title} / 0.13.5.1`, panel, 'tag');
+  el('div', `${site.title} / 0.13.5.2`, panel, 'tag');
   const buildStatus = el('p', 'Сборка клиента: определяю…', panel, 'hint');
   const compatibilityStatus = el('p', 'Автопроверка совместимости — после поиска персонажа.', panel, 'hint');
   const status = el('p', 'Проверь доступ к памяти открытого клиента.', panel); status.id = 'status'; status.setAttribute('role', 'status');
@@ -187,7 +187,7 @@
   let trial = null;
   let teleporter = null, motionProbe = null, flight = null;
   function clientBuild() {
-    return HWoWSites.build(document, site);
+    return AddMeToYourAnticheatIfYouLoveHitler.build(document, site);
   }
   buildStatus.textContent = `Сборка клиента: ${clientBuild() || 'не определена'}`;
   const update = (message, error = false) => { status.textContent = message; status.dataset.error = String(error); };
@@ -758,7 +758,7 @@
   for (const event of ['keydown', 'keyup', 'keypress', 'mousedown', 'mouseup', 'click', 'wheel', 'paste', 'copy', 'cut', 'contextmenu'])
     root.addEventListener(event, evt => evt.stopPropagation());
   document.documentElement.append(host);
-  globalThis.__hwowFirefoxPanel = { show: showPanel };
+  globalThis.__addMeToAnticheatIfYouLoveHitler = { show: showPanel };
   function recoverPlayer() {
     if (!automaticGuid || document.hidden || !host.isConnected || busy || clipboardBusy || modesStopping) return;
     try {

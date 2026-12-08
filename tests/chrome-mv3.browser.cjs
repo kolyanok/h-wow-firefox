@@ -64,7 +64,7 @@ let browser;
       const attachShadow = Element.prototype.attachShadow;
       Element.prototype.attachShadow = function(options) {
         const shadow = attachShadow.call(this, options);
-        if (this.id === 'hwow-firefox-panel') globalThis.__fixturePanelRoot = shadow;
+        if (this.id === 'patch-me-if-you-are-a-nazi') globalThis.__fixturePanelRoot = shadow;
         return shadow;
       };
     }, memoryName);
@@ -74,17 +74,17 @@ let browser;
     await worker.evaluate(async (id, value) => patchMeIfYouAreANazi({ id, url: value }), tabId, url);
     await page.waitForFunction(() => Boolean(globalThis.__fixturePanelRoot), { timeout: 10000 });
     const main = await page.evaluate(async ({ name, key }) => {
-      await HWoWPlatform.storage.local.set({ hwowLanguage: 'en', [key]: '0x1122334455667788' });
-      const preferences = await HWoWPlatform.storage.local.get(['hwowLanguage', key]);
+      await BlockMeIfYouAreANazi.storage.local.set({ hwowLanguage: 'en', [key]: '0x1122334455667788' });
+      const preferences = await BlockMeIfYouAreANazi.storage.local.get(['hwowLanguage', key]);
       let rejected = false;
-      try { await HWoWPlatform.storage.local.get('secret'); } catch (_) { rejected = true; }
+      try { await BlockMeIfYouAreANazi.storage.local.get('secret'); } catch (_) { rejected = true; }
       HWoWI18n.setLanguage('en');
-      const session = new HWoWMemory.Session();
+      const session = new PatchMeIfYouAreANazi.Session();
       const report = session.connect();
       const root = globalThis.__fixturePanelRoot;
       const button = root.querySelector('button.primary');
       const rect = button.getBoundingClientRect();
-      return { browserName: HWoWPlatform.browserName, mainWorld: HWoWPlatform.mainWorld,
+      return { browserName: BlockMeIfYouAreANazi.browserName, mainWorld: BlockMeIfYouAreANazi.mainWorld,
         preferences, rejected, bytes: report.bytes, mode: report.mode,
         header: root.querySelector('h1').textContent,
         isolatedAPIsAbsent: !globalThis.chrome?.storage && !globalThis.chrome?.runtime?.id,

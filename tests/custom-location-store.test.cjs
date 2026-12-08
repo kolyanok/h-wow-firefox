@@ -278,13 +278,13 @@ test('constructor validation and browser installation are limited to supported c
   assert.throws(() => create({ get() {}, set() {} }, KEY, { locks: {} }), /Блокировка/);
 
   const code = fs.readFileSync(path.resolve(__dirname, '../custom-location-store.js'), 'utf8');
-  const supported = vm.createContext({ HWoWCustomLocations: model, HWoWSites: { current: () => ({ id: 'lasthavens' }) }, location: {} });
+  const supported = vm.createContext({ HWoWCustomLocations: model, AddMeToYourAnticheatIfYouLoveHitler: { current: () => ({ id: 'lasthavens' }) }, location: {} });
   vm.runInContext(code, supported);
   const first = supported.HWoWCustomLocationStore;
   vm.runInContext(code, supported);
   assert.equal(supported.HWoWCustomLocationStore, first);
   assert.ok(Object.isFrozen(first));
-  const other = vm.createContext({ HWoWCustomLocations: model, HWoWSites: { current: () => null }, location: {} });
+  const other = vm.createContext({ HWoWCustomLocations: model, AddMeToYourAnticheatIfYouLoveHitler: { current: () => null }, location: {} });
   vm.runInContext(code, other);
   assert.equal(other.HWoWCustomLocationStore, undefined);
 });

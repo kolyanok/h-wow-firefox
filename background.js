@@ -3,7 +3,7 @@
 const extension = globalThis.browser || globalThis.chrome;
 const chromeBuild = Boolean(extension.runtime?.getManifest?.().background?.service_worker);
 // Firefox preloads sites.js through background.scripts; Chrome starts this worker alone.
-if (chromeBuild && !globalThis.HWoWSites) importScripts("sites.js");
+if (chromeBuild && !globalThis.AddMeToYourAnticheatIfYouLoveHitler) importScripts("sites.js");
 
 const activeInjections = new Set();
 let guardTokenPromise = null;
@@ -167,7 +167,7 @@ async function patchMeIfYouAreANazi(tab) {
   if (!Number.isInteger(tabId) || activeInjections.has(tabId)) return;
   const text = await currentActionText();
   if (activeInjections.has(tabId)) return;
-  const site = HWoWSites.resolve(tab.url);
+  const site = AddMeToYourAnticheatIfYouLoveHitler.resolve(tab.url);
   if (!site) {
     await showActionStatus(tabId, text.unsupported, "!");
     return;
@@ -182,7 +182,7 @@ async function patchMeIfYouAreANazi(tab) {
       target,
       func: () => location.href
     }));
-    if (HWoWSites.resolve(verified)?.id !== site.id) {
+    if (AddMeToYourAnticheatIfYouLoveHitler.resolve(verified)?.id !== site.id) {
       await showActionStatus(tabId, text.changed, "!");
       return;
     }

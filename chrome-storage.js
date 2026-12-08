@@ -1,7 +1,7 @@
 /* The page-facing bridge has access only to current-site GUID/catalog and language preferences. */
 (() => {
   'use strict';
-  const site = globalThis.HWoWSites?.current();
+  const site = globalThis.AddMeToYourAnticheatIfYouLoveHitler?.current();
   if (!site || globalThis.__hwowChromeStorageInstalled) return;
   const extension = globalThis.browser || globalThis.chrome;
   if (!extension?.runtime?.id || !extension.storage?.local) return;
@@ -70,7 +70,7 @@
     if (event.source !== window || event.origin !== location.origin ||
         !message || message.channel !== CHANNEL || message.direction !== 'request' ||
         !Number.isSafeInteger(message.id) || message.id < 1 ||
-        !globalThis.HWoWSites.current()) return;
+        !globalThis.AddMeToYourAnticheatIfYouLoveHitler.current()) return;
     queue = queue.catch(() => {}).then(async () => {
       let response;
       try { response = { result: await execute(message) }; }

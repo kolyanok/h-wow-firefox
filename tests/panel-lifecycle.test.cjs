@@ -35,7 +35,7 @@ for (const site of ['shadopan', 'lasthavens']) {
   test(`${site}: reopening a healthy panel preserves the prepared binding without reconnecting`, async () => {
     const fixture = await loadPanel(site);
     const before = identity(fixture);
-    fixture.context.__hwowFirefoxPanel.show();
+    fixture.context.__addMeToAnticheatIfYouLoveHitler.show();
     await fixture.settle();
     await fixture.reinject();
     assertSameBinding(fixture, before);
@@ -76,7 +76,7 @@ for (const site of ['shadopan', 'lasthavens']) {
     assertSameBinding(fixture, before);
     assert.equal(fixture.state.trial.active, true);
     assert.equal(fixture.state.flight.active, true);
-    fixture.context.__hwowFirefoxPanel.show();
+    fixture.context.__addMeToAnticheatIfYouLoveHitler.show();
     await fixture.settle();
     assert.notEqual(fixture.host.style.getPropertyValue('display'), 'none');
     assertSameBinding(fixture, before);
@@ -95,7 +95,7 @@ for (const site of ['shadopan', 'lasthavens']) {
     assert.equal(fixture.state.discovers, discovers + 1);
     assert.equal(fixture.state.session.report.localPlayer.map, fixture.state.map);
     assert.equal(fixture.host.style.getPropertyValue('display'), 'none');
-    fixture.context.__hwowFirefoxPanel.show();
+    fixture.context.__addMeToAnticheatIfYouLoveHitler.show();
     await fixture.settle();
     assert.equal(fixture.state.discovers, discovers + 1, 'opening after hidden recovery must not scan again');
     assert.equal(fixture.root.querySelectorAll('select')[1].value, String(fixture.state.map));
@@ -131,7 +131,7 @@ test('hiding a panel with a pending read-only probe does not cancel the probe or
   fixture.root.querySelector('.minimize').emit('click');
   fixture.root.querySelector('.close').emit('click');
   await fixture.tick();
-  fixture.context.__hwowFirefoxPanel.show();
+  fixture.context.__addMeToAnticheatIfYouLoveHitler.show();
   await fixture.settle();
   assertSameBinding(fixture, before);
   assert.equal(fixture.state.probe.active, true);
@@ -261,7 +261,7 @@ test('hiding during a pending stop-all does not cancel restoration or enable con
   const before = identity(fixture);
   assert.equal(fixture.root.querySelector('.stop-all').disabled, true);
   fixture.root.querySelector('.close').emit('click');
-  fixture.context.__hwowFirefoxPanel.show();
+  fixture.context.__addMeToAnticheatIfYouLoveHitler.show();
   await fixture.tick();
   assertSameBinding(fixture, before);
   assert.equal(fixture.state.trial.active, true);
@@ -289,7 +289,7 @@ test('manual GUID binding survives hide/reopen and validates the established GUI
   const before = identity(fixture);
   guid.value = '0x0000000000005678';
   fixture.root.querySelector('.close').emit('click');
-  fixture.context.__hwowFirefoxPanel.show();
+  fixture.context.__addMeToAnticheatIfYouLoveHitler.show();
   await fixture.settle();
   assertSameBinding(fixture, before);
   assert.equal(fixture.state.diagnosticGuids.at(-1), originalGuid);

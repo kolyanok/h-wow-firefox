@@ -8,7 +8,7 @@ const empty = () => ({ schemaVersion: 1, points: [], hiddenBuiltins: [] });
 const example = (name = 'Сохранённая точка', map = 0) => ({
   id: 'custom-11111111-1111-4111-8111-111111111111', name, map, x: 10, y: 20, z: 30
 });
-const key = fixture => 'hwowLocations.' + fixture.context.HWoWSites.current().id;
+const key = fixture => 'hwowLocations.' + fixture.context.AddMeToYourAnticheatIfYouLoveHitler.current().id;
 const stored = fixture => fixture.state.values[key(fixture)];
 const list = fixture => fixture.root.querySelectorAll('select')[2];
 const ids = fixture => list(fixture).options.map(option => option.value);

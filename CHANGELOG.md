@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.13.5.2
+
+Experimental name-match edition based on the public 0.13.5 game behavior.
+
+- Renamed four extension-owned runtime global properties and the panel DOM ID to the Easter-egg names, while retaining the internal helper/callback names from 0.13.5.1. The ShadoPan API name `Module.nfTakeCheatAlert` is unchanged.
+- Added regression coverage showing that the known exact DOM/global-name checks no longer match those names. The generic `foreignTop` panel check, callback-identity checks, telemetry and persisted reporting queues remain; this is not a full detection bypass or a new ShadoPan connection fix.
+- Retained core game operations and all existing LastHavens features from 0.13.5. Storage keys, saved GUIDs and custom locations are unchanged.
+- A full game-page reload after extension reload is required to create a new document. Hot reloading the extension does not remove previously installed non-configurable globals or old panel names.
+
+По-русски:
+
+Экспериментальная версия новых проверяемых имён с игровым поведением публичной 0.13.5.
+
+- Четыре глобальных свойства runtime расширения и DOM ID панели переименованы в имена-пасхалки; внутренние имена helper/callback из 0.13.5.1 сохранены. Имя API ShadoPan `Module.nfTakeCheatAlert` не менялось.
+- Добавлена регрессия отсутствия совпадений известных точных проверок DOM/глобальных имён. Общая проверка панели `foreignTop`, проверки идентичности callback, телеметрия и сохранённые очереди отправки остаются; это не полный обход обнаружения и не новое исправление подключения ShadoPan.
+- Сохранены основные игровые операции и все прежние функции LastHavens из 0.13.5. Ключи хранилища, сохранённые GUID и свои точки не изменились.
+- После перезагрузки расширения требуется полностью обновить игровую страницу для создания нового документа. Горячая перезагрузка расширения не удаляет ранее установленные non-configurable глобальные свойства и старые имена панели.
+
 ## 0.13.5.1
 
 Experimental naming edition based on the public 0.13.5 release.

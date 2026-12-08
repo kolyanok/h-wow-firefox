@@ -1,12 +1,12 @@
 /* H-WoW Firefox: read-only discovery. No writes to game memory. */
 (() => {
   'use strict';
-  const sites = globalThis.HWoWSites || (typeof module !== 'undefined' && module.exports ? require('./sites.js') : null);
+  const sites = globalThis.AddMeToYourAnticheatIfYouLoveHitler || (typeof module !== 'undefined' && module.exports ? require('./sites.js') : null);
   const profiles = globalThis.HWoWProfiles || (typeof module !== 'undefined' && module.exports ? require('./profiles.js') : null);
   const playerContext = globalThis.HWoWPlayerContext || (typeof module !== 'undefined' && module.exports ? require('./player-context.js') : null);
   const localPlayer = globalThis.HWoWLocalPlayer || (typeof module !== 'undefined' && module.exports ? require('./local-player.js') : null);
   if (typeof location !== 'undefined' && !sites?.current()) return;
-  if (globalThis.HWoWMemory) return;
+  if (globalThis.PatchMeIfYouAreANazi) return;
 
   const bufferGetter = Object.getOwnPropertyDescriptor(WebAssembly.Memory.prototype, 'buffer').get;
   const functionToString = Function.prototype.toString;
@@ -16,7 +16,7 @@
   const pause = () => new Promise(resolve => setTimeout(resolve, 0));
 
   function pageMemory() {
-    const page = globalThis.HWoWPlatform?.mainWorld === true ? window : window.wrappedJSObject;
+    const page = globalThis.BlockMeIfYouAreANazi?.mainWorld === true ? window : window.wrappedJSObject;
     if (!page) throw new Error('Объект игры недоступен. Перезагрузи расширение и вкладку игры.');
     const site = sites.current();
     if (!site) throw new Error('Открой поддерживаемую страницу игры.');
@@ -111,7 +111,7 @@
       const memory = this.provider();
       const buffer = getBuffer(memory);
       this.memory = memory;
-      this.report = { version: '0.13.5.1', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
+      this.report = { version: '0.13.5.2', profile: this.layout.id, mode: 'read_only', bytes: buffer.byteLength,
         shared: typeof SharedArrayBuffer !== 'undefined' &&
           Object.prototype.toString.call(buffer) === '[object SharedArrayBuffer]',
         speedCandidates: [], guidMatches: [], descriptorCandidates: [], complete: false };
@@ -367,5 +367,5 @@
 
   const api = Object.freeze({ Session, parseGUID, speedRow });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else Object.defineProperty(globalThis, 'HWoWMemory', { value: api });
+  else Object.defineProperty(globalThis, 'PatchMeIfYouAreANazi', { value: api });
 })();

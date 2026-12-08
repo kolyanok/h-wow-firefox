@@ -1,7 +1,7 @@
 /* Exact game-page routing and local loader identification. */
 (() => {
   'use strict';
-  if (globalThis.HWoWSites) return;
+  if (globalThis.AddMeToYourAnticheatIfYouLoveHitler) return;
 
   const sites = Object.freeze({
     lasthavens: Object.freeze({ id: 'lasthavens', title: 'LastHavens',
@@ -54,5 +54,5 @@
 
   const api = Object.freeze({ resolve, current, build });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else Object.defineProperty(globalThis, 'HWoWSites', { value: api });
+  else Object.defineProperty(globalThis, 'AddMeToYourAnticheatIfYouLoveHitler', { value: api });
 })();

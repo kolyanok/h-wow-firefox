@@ -1,7 +1,7 @@
 /* Fixed-field profile diagnostics only. This module never returns a write controller. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+  if (typeof location !== 'undefined' && !(globalThis.AddMeToYourAnticheatIfYouLoveHitler ? AddMeToYourAnticheatIfYouLoveHitler.current() :
       location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWProfileDiagnostics) return;
 

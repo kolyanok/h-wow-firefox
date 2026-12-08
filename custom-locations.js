@@ -1,7 +1,7 @@
 /* Persistent user destinations and reversible built-in removal; never touches game memory. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' && !globalThis.HWoWSites?.current()) return;
+  if (typeof location !== 'undefined' && !globalThis.AddMeToYourAnticheatIfYouLoveHitler?.current()) return;
   if (globalThis.HWoWCustomLocations) return;
   const catalog = globalThis.HWoWLocations ||
     (typeof module !== 'undefined' && module.exports ? require('./locations.js') : null);

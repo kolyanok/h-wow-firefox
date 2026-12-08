@@ -85,7 +85,7 @@ async function lifecycle(page) {
     generation: testFixture.session.generation, cancels: testFixture.cancels,
     speed: testFixture.trial.active, flight: testFixture.flight.active,
     speedStops: testFixture.speedStops, flightDisables: testFixture.flightDisables,
-    hidden: document.getElementById('hwow-firefox-panel').style.getPropertyValue('display') === 'none',
+    hidden: document.getElementById('patch-me-if-you-are-a-nazi').style.getPropertyValue('display') === 'none',
     minimized: testPanelRoot.querySelector('.panel').hidden,
     miniHidden: testPanelRoot.querySelector('.mini').hidden,
     panelWidth: testPanelRoot.querySelector('.panel').getBoundingClientRect().width,
@@ -121,7 +121,7 @@ async function checkPresentationLifecycle(page) {
   assert.equal(current.hidden, true);
   assert.equal(current.speed, true);
   assert.equal(current.flight, true);
-  await page.evaluate(() => __hwowFirefoxPanel.show());
+  await page.evaluate(() => __addMeToAnticheatIfYouLoveHitler.show());
   current = await lifecycle(page);
   assert.equal(current.hidden, false);
   assert.equal(current.speed, true);
@@ -145,7 +145,7 @@ async function checkPresentationLifecycle(page) {
   assert.equal(current.hidden, true, 'hidden recovery must not reveal the panel');
   assert.equal(current.map, 0);
   assert.equal(current.discovers, active.discovers + 1);
-  await page.evaluate(() => __hwowFirefoxPanel.show());
+  await page.evaluate(() => __addMeToAnticheatIfYouLoveHitler.show());
   current = await lifecycle(page);
   assert.equal(current.discovers, active.discovers + 1, 'hidden recovery is retained when reopening');
 }

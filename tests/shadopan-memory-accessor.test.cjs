@@ -16,8 +16,8 @@ function fixture(mode, site = SHADO) {
   const window = mode === 'MAIN' ? page : { wrappedJSObject: page };
   const context = vm.createContext({
     window, location: {}, WebAssembly, DataView, SharedArrayBuffer,
-    HWoWSites: { current: () => site }, HWoWProfiles: profiles,
-    HWoWPlatform: { mainWorld: mode === 'MAIN' },
+    AddMeToYourAnticheatIfYouLoveHitler: { current: () => site }, HWoWProfiles: profiles,
+    BlockMeIfYouAreANazi: { mainWorld: mode === 'MAIN' },
     // Observe the invocation boundary without adding instructions to the exact
     // loader getter being recognized. The operation still uses Reflect's native apply.
     Reflect: { apply(target, receiver, args) {
@@ -26,7 +26,7 @@ function fixture(mode, site = SHADO) {
     } }
   });
   vm.runInContext(source, context, { filename: 'engine.js' });
-  return { page, context, observed, calls, session: () => new context.HWoWMemory.Session() };
+  return { page, context, observed, calls, session: () => new context.PatchMeIfYouAreANazi.Session() };
 }
 
 function installLoaderAccessor(world, initial, options = {}) {

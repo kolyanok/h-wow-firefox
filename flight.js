@@ -1,7 +1,7 @@
 /* Flight capability for the structurally matched client layout. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+  if (typeof location !== 'undefined' && !(globalThis.AddMeToYourAnticheatIfYouLoveHitler ? AddMeToYourAnticheatIfYouLoveHitler.current() :
       location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWFlight) return;
 

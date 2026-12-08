@@ -1,7 +1,7 @@
 /* Read only the loader's published pthread/debug-ring addresses; never call game code. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' && !globalThis.HWoWSites?.current()) return;
+  if (typeof location !== 'undefined' && !globalThis.AddMeToYourAnticheatIfYouLoveHitler?.current()) return;
   if (globalThis.HWoWPlayerContext) return;
 
   const PROFILE = 'lasthavens-wotlk-layout-v1';
@@ -22,14 +22,14 @@
   function defaultPage() {
     if (typeof window === 'undefined') return null;
     // The marker is installed by our Chrome MAIN bootstrap. Never guess the world.
-    if (globalThis.HWoWPlatform?.mainWorld === true) return window;
+    if (globalThis.BlockMeIfYouAreANazi?.mainWorld === true) return window;
     // Firefox provides this native Xray waiver in the isolated extension world.
     return window.wrappedJSObject || null;
   }
 
   function read(profileId, page) {
     if (profileId !== PROFILE) return null;
-    if (typeof location !== 'undefined' && !globalThis.HWoWSites?.current()) return null;
+    if (typeof location !== 'undefined' && !globalThis.AddMeToYourAnticheatIfYouLoveHitler?.current()) return null;
     if (page === undefined) page = defaultPage();
     if (page == null) return null;
     record(page);

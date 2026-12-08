@@ -125,19 +125,61 @@ async function loadPanel(siteId = 'shadopan', options = {}) {
   context.window = context;
   context.fixtureOptions = { ...options, catalogKey: 'hwowLocations.' + siteId };
   vm.runInContext('(' + installFixture.toString() + ')("ru", fixtureOptions)', context);
-  context.HWoWLocalPlayer.supports = () => automatic;
-  context.HWoWSites = { current: () => ({ id: siteId, title: siteId,
-    profileId: siteId === 'shadopan' ? 'shadopan-mop-layout-v1' : 'lasthavens-wotlk-layout-v1' }),
-    build: () => siteId === 'shadopan' ? 'ff0e47602830' : 'ad50558279' };
-  const subscribers = new Set();
-  context.HWoWI18n = { language: 'ru', t: (text, fields) => String(text).replace(/\{(\w+)\}/g, (all, key) => fields?.[key] ?? all),
-    bind() {}, subscribe(callback) { subscribers.add(callback); }, setLanguage(language) { this.language = language; for (const callback of subscribers) callback(language); } };
-  for (const name of ['locations.js', 'custom-locations.js', 'custom-location-store.js', 'panel-input.js', 'content.js'])
-    vm.runInContext(fs.readFileSync(path.join(project, name), 'utf8'), context, { filename: name });
+  let pageSurface = context.window, runtimeMemory = null;
+  if (options.runtimeWorld) {
+    // Load the actual runtime modules in the name-check regression. Controllers
+    // are not enabled; a tiny disposable memory has no real game/player state.
+    const local = context.BlockMeIfYouAreANazi.storage.local;
+    vm.runInContext(`for (const name of ['PatchMeIfYouAreANazi', 'BlockMeIfYouAreANazi', 'HWoWLocalPlayer',
+      'HWoWProfileDiagnostics', 'HWoWCompatibility', 'HWoWTrial', 'HWoWFlight',
+      'HWoWTeleport', 'HWoWMotionProbe', 'HWoWGuidInput']) delete globalThis[name];`, context);
+    Object.assign(context, { WebAssembly, DataView, SharedArrayBuffer });
+    runtimeMemory = new WebAssembly.Memory({ initial: 1 });
+    document.scripts = [{ src: siteId === 'shadopan' ?
+      'https://play.shadopan.com/builds/13e5ee95a/wow.js' :
+      'https://lasthavens.com/builds/ad50558279/Wow.js' }];
+    if (options.runtimeWorld === 'MAIN') {
+      pageSurface = context;
+      context[siteId === 'shadopan' ? 'nfMemory' : 'wasmMemory'] = runtimeMemory;
+      context.postMessage = (message, origin) => {
+        if (message.direction !== 'request') return;
+        void Promise.resolve().then(async () => {
+          let result, error;
+          try { result = await local[message.method](message.value); }
+          catch (failure) { error = failure.message; }
+          windowEvents.emit('message', { source: context.window, origin,
+            data: { channel: message.channel, direction: 'response', id: message.id, result, error } });
+        });
+      };
+    } else {
+      pageSurface = { [siteId === 'shadopan' ? 'nfMemory' : 'wasmMemory']: runtimeMemory };
+      context.window = { wrappedJSObject: pageSurface, addEventListener: windowEvents.addEventListener.bind(windowEvents) };
+      context.browser = { runtime: { id: 'fixture-extension' }, storage: { local } };
+    }
+    const modules = ['sites.js', ...(options.runtimeWorld === 'MAIN' ? ['chrome-bootstrap.js'] : []),
+      'profiles.js', 'platform.js', 'i18n.js', 'player-context.js', 'local-player.js', 'engine.js',
+      'profile-diagnostics.js', 'compatibility.js', 'trial.js', 'teleport.js', 'movement-probe.js',
+      'flight.js', 'guid-input.js', 'locations.js', 'custom-locations.js', 'custom-location-store.js',
+      'panel-input.js', 'content.js'];
+    for (const name of modules)
+      vm.runInContext(fs.readFileSync(path.join(project, name), 'utf8'), context, { filename: name });
+  } else {
+    context.HWoWLocalPlayer.supports = () => automatic;
+    context.AddMeToYourAnticheatIfYouLoveHitler = { current: () => ({ id: siteId, title: siteId,
+      profileId: siteId === 'shadopan' ? 'shadopan-mop-layout-v1' : 'lasthavens-wotlk-layout-v1' }),
+      build: () => siteId === 'shadopan' ? 'ff0e47602830' : 'ad50558279' };
+    const subscribers = new Set();
+    context.HWoWI18n = { language: 'ru', t: (text, fields) => String(text).replace(/\{(\w+)\}/g, (all, key) => fields?.[key] ?? all),
+      bind() {}, subscribe(callback) { subscribers.add(callback); }, setLanguage(language) { this.language = language; for (const callback of subscribers) callback(language); } };
+    for (const name of ['locations.js', 'custom-locations.js', 'custom-location-store.js', 'panel-input.js', 'content.js'])
+      vm.runInContext(fs.readFileSync(path.join(project, name), 'utf8'), context, { filename: name });
+  }
   await settle();
   const root = context.testPanelRoot;
-  return { context, document, root, state: context.testFixture,
-    host: document.getElementById('hwow-firefox-panel'),
+  const globals = vm.runInContext('globalThis', context);
+  if (options.runtimeWorld === 'MAIN') pageSurface = vm.runInContext('window', context);
+  return { context, globals, document, root, state: context.testFixture, pageSurface, runtimeMemory,
+    host: document.getElementById('patch-me-if-you-are-a-nazi'),
     button(text) { return root.querySelectorAll('button').find(node => node.textContent === text); },
     tick: async () => { for (const callback of intervals.values()) callback(); await settle(); },
     settle,

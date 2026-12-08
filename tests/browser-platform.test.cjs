@@ -76,14 +76,14 @@ function bridgeFixture(url = SHADO, initial = {}) {
   for (const file of ['locations.js', 'custom-locations.js', 'chrome-storage.js']) run(isolated.context, file);
   run(main.context, 'chrome-bootstrap.js');
   run(main.context, 'platform.js');
-  return { storage, isolated, main, local: main.context.HWoWPlatform.storage.local };
+  return { storage, isolated, main, local: main.context.BlockMeIfYouAreANazi.storage.local };
 }
 
 test('Firefox platform keeps preference access in its extension world', async () => {
   const storage = storageFixture();
   const world = pageWorld(LAST, { runtime: { id: 'firefox-id' }, storage: { local: storage.local } });
   run(world.context, 'platform.js');
-  const platform = world.context.HWoWPlatform;
+  const platform = world.context.BlockMeIfYouAreANazi;
   assert.equal(platform.browserName, 'Firefox');
   assert.equal(platform.mainWorld, false);
   assert.equal(platform.storage.local, storage.local);
@@ -97,8 +97,8 @@ test('Chrome MAIN runtime round-trips current-site GUID and language without ext
     const fixture = bridgeFixture(url);
     assert.equal(fixture.main.context.browser, undefined);
     assert.equal(fixture.main.context.chrome, undefined);
-    assert.equal(fixture.main.context.HWoWPlatform.browserName, 'Chrome');
-    assert.equal(fixture.main.context.HWoWPlatform.mainWorld, true);
+    assert.equal(fixture.main.context.BlockMeIfYouAreANazi.browserName, 'Chrome');
+    assert.equal(fixture.main.context.BlockMeIfYouAreANazi.mainWorld, true);
     await fixture.local.set({ [guidKey]: GUID, hwowLanguage: 'en' });
     assert.deepEqual(plain(await fixture.local.get([guidKey, 'hwowLanguage'])), { [guidKey]: GUID, hwowLanguage: 'en' });
     await fixture.local.remove(guidKey);
@@ -246,7 +246,7 @@ test('unsupported pages install neither the Chrome marker nor preference bridge'
   });
   for (const file of ['chrome-storage.js', 'chrome-bootstrap.js', 'platform.js']) run(world.context, file);
   assert.equal(world.context.HWoWChromeMain, undefined);
-  assert.equal(world.context.HWoWPlatform, undefined);
+  assert.equal(world.context.BlockMeIfYouAreANazi, undefined);
   assert.equal(world.listeners.get('message'), undefined);
 });
 
@@ -262,25 +262,25 @@ test('MAIN memory access is explicit, branded and never invokes a game memory ge
     return world;
   }
   const memory = new WebAssembly.Memory({ initial: 1 });
-  const main = engineWorld({ HWoWPlatform: { mainWorld: true } });
+  const main = engineWorld({ BlockMeIfYouAreANazi: { mainWorld: true } });
   main.window.nfMemory = memory;
   let waiverGetters = 0;
   Object.defineProperty(main.window, 'wrappedJSObject', { get() { waiverGetters++; throw new Error('page getter'); } });
-  assert.equal(new main.context.HWoWMemory.Session().connect().bytes, memory.buffer.byteLength);
+  assert.equal(new main.context.PatchMeIfYouAreANazi.Session().connect().bytes, memory.buffer.byteLength);
   assert.equal(waiverGetters, 0);
 
   const isolated = engineWorld();
   isolated.window.nfMemory = memory;
-  assert.throws(() => new isolated.context.HWoWMemory.Session().connect());
+  assert.throws(() => new isolated.context.PatchMeIfYouAreANazi.Session().connect());
   isolated.window.wrappedJSObject = { nfMemory: memory };
-  assert.equal(new isolated.context.HWoWMemory.Session().connect().bytes, memory.buffer.byteLength);
+  assert.equal(new isolated.context.PatchMeIfYouAreANazi.Session().connect().bytes, memory.buffer.byteLength);
 
   let getters = 0;
   Object.defineProperty(main.window, 'nfMemory', { configurable: true, get() { getters++; return memory; } });
-  assert.throws(() => new main.context.HWoWMemory.Session().connect());
+  assert.throws(() => new main.context.PatchMeIfYouAreANazi.Session().connect());
   assert.equal(getters, 0);
   Object.defineProperty(main.window, 'nfMemory', { configurable: true, value: { buffer: memory.buffer } });
-  assert.throws(() => new main.context.HWoWMemory.Session().connect());
+  assert.throws(() => new main.context.PatchMeIfYouAreANazi.Session().connect());
 });
 
 function moduleMemoryWorld(mode, url = SHADO) {
@@ -288,12 +288,12 @@ function moduleMemoryWorld(mode, url = SHADO) {
   Object.assign(world.context, {
     WebAssembly, DataView, SharedArrayBuffer,
     HWoWProfiles: require('../profiles.js'), HWoWLocalPlayer: require('../local-player.js'),
-    ...(mode === 'MAIN' ? { HWoWPlatform: { mainWorld: true } } : {})
+    ...(mode === 'MAIN' ? { BlockMeIfYouAreANazi: { mainWorld: true } } : {})
   });
   const page = mode === 'MAIN' ? world.window : {};
   if (mode !== 'MAIN') world.window.wrappedJSObject = page;
   run(world.context, 'engine.js');
-  return { ...world, page, session: () => new world.context.HWoWMemory.Session() };
+  return { ...world, page, session: () => new world.context.PatchMeIfYouAreANazi.Session() };
 }
 
 for (const mode of ['MAIN', 'Firefox wrapped']) {

@@ -1,7 +1,7 @@
 /* Fresh, read-only structural compatibility checks. No grants are cached by build ID. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+  if (typeof location !== 'undefined' && !(globalThis.AddMeToYourAnticheatIfYouLoveHitler ? AddMeToYourAnticheatIfYouLoveHitler.current() :
       location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWCompatibility) return;
 

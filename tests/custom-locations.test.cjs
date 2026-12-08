@@ -176,14 +176,14 @@ test('custom points on maps without bundled presets remain usable and carry plai
 
 test('browser installation is route-checked, readonly and idempotent', () => {
   const source = fs.readFileSync(path.join(__dirname, '../custom-locations.js'), 'utf8');
-  const world = vm.createContext({ location: {}, HWoWSites: { current: () => ({ id: 'lasthavens' }) }, HWoWLocations: catalog });
+  const world = vm.createContext({ location: {}, AddMeToYourAnticheatIfYouLoveHitler: { current: () => ({ id: 'lasthavens' }) }, HWoWLocations: catalog });
   vm.runInContext(source, world);
   const first = world.HWoWCustomLocations;
   assert.ok(first);
   vm.runInContext(source, world);
   assert.equal(world.HWoWCustomLocations, first);
   assert.equal(Object.getOwnPropertyDescriptor(world, 'HWoWCustomLocations').writable, false);
-  const other = vm.createContext({ location: {}, HWoWSites: { current: () => null }, HWoWLocations: catalog });
+  const other = vm.createContext({ location: {}, AddMeToYourAnticheatIfYouLoveHitler: { current: () => null }, HWoWLocations: catalog });
   vm.runInContext(source, other);
   assert.equal(other.HWoWCustomLocations, undefined);
 });

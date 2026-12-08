@@ -1,7 +1,7 @@
 /* Persistent catalog transactions. Reads and writes are serialized without touching game memory. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' && !globalThis.HWoWSites?.current()) return;
+  if (typeof location !== 'undefined' && !globalThis.AddMeToYourAnticheatIfYouLoveHitler?.current()) return;
   if (globalThis.HWoWCustomLocationStore) return;
   const model = globalThis.HWoWCustomLocations ||
     (typeof module !== 'undefined' && module.exports ? require('./custom-locations.js') : null);

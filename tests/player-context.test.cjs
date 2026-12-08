@@ -109,11 +109,11 @@ test('malformed containers and debug ring sizes or address arithmetic are reject
 
 test('Firefox reads waived page metadata and Chrome MAIN uses its explicitly marked page', () => {
   const page = pageFixture();
-  const firefox = browser({ window: { wrappedJSObject: page }, HWoWPlatform: { mainWorld: false } });
+  const firefox = browser({ window: { wrappedJSObject: page }, BlockMeIfYouAreANazi: { mainWorld: false } });
   assert.deepEqual(JSON.parse(JSON.stringify(firefox.HWoWPlayerContext.read(PROFILE))), api.read(PROFILE, page));
   const chrome = pageFixture();
   accessor(chrome, 'wrappedJSObject', () => { throw new Error('page waiver getter'); });
-  const main = browser({ window: chrome, HWoWPlatform: { mainWorld: true } });
+  const main = browser({ window: chrome, BlockMeIfYouAreANazi: { mainWorld: true } });
   assert.deepEqual(JSON.parse(JSON.stringify(main.HWoWPlayerContext.read(PROFILE))), api.read(PROFILE, page));
   const unmarked = browser({ window: pageFixture() });
   assert.equal(unmarked.HWoWPlayerContext.read(PROFILE), null);

@@ -1,7 +1,7 @@
 /* Manual paired speed control. Healthy monitoring only reads; terminal cleanup restores owned words. */
 (() => {
   'use strict';
-  if (typeof location !== 'undefined' && !(globalThis.HWoWSites ? HWoWSites.current() :
+  if (typeof location !== 'undefined' && !(globalThis.AddMeToYourAnticheatIfYouLoveHitler ? AddMeToYourAnticheatIfYouLoveHitler.current() :
       location.origin === 'https://lasthavens.com' && location.pathname === '/play')) return;
   if (globalThis.HWoWTrial) return;
 

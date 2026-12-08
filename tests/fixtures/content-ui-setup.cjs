@@ -6,7 +6,7 @@ module.exports = function installContentFixture(language = 'ru', options = {}) {
     const attach = Element.prototype.attachShadow;
     Element.prototype.attachShadow = function (options) {
       const root = attach.call(this, options);
-      if (this.id === 'hwow-firefox-panel') globalThis.testPanelRoot = root;
+      if (this.id === 'patch-me-if-you-are-a-nazi') globalThis.testPanelRoot = root;
       return root;
     };
     const values = options.values || { hwowLanguage: language };
@@ -18,7 +18,7 @@ module.exports = function installContentFixture(language = 'ru', options = {}) {
       catalogGets: 0, catalogWriteAttempts: 0, catalogWrites: 0,
       failCatalogGet: Boolean(options.failCatalogGet), failCatalogSet: Boolean(options.failCatalogSet),
       deferCatalogGet: Boolean(options.deferCatalogGet), deferCatalogSet: Boolean(options.deferCatalogSet) };
-    globalThis.HWoWPlatform = { browserName: 'Chrome', mainWorld: true, storage: { local: {
+    globalThis.BlockMeIfYouAreANazi = { browserName: 'Chrome', mainWorld: true, storage: { local: {
       async get(keys) {
         const requested = Array.isArray(keys) ? keys : [keys];
         if (requested.some(key => /^hwowLocations\./.test(key))) {
@@ -42,7 +42,7 @@ module.exports = function installContentFixture(language = 'ru', options = {}) {
       async remove(key) { delete values[key]; }
     } } };
     globalThis.HWoWLocalPlayer = { supports: () => true };
-    globalThis.HWoWMemory = { Session: class {
+    globalThis.PatchMeIfYouAreANazi = { Session: class {
       constructor() { this.generation = 0; state.session = this; }
       cancel() { this.generation++; state.cancels++; }
       connect() {
